@@ -348,7 +348,6 @@ private fun CleanupToolbar(
                 safeCount = state.safeCount,
                 recentlyUsedCount = state.recentlyUsedCount,
                 inUseCount = state.inUseCount,
-                totalCount = state.currentItemCount,
                 selectedSafety = state.safetyFilter,
                 isDarkMode = isDarkMode,
                 onSafetyFilterChange = onSafetyFilterChange,
@@ -363,7 +362,6 @@ private fun CleanupSafetySummary(
     safeCount: Int,
     recentlyUsedCount: Int,
     inUseCount: Int,
-    totalCount: Int,
     selectedSafety: CleanupSafety?,
     isDarkMode: Boolean,
     onSafetyFilterChange: (CleanupSafety?) -> Unit,
@@ -374,14 +372,6 @@ private fun CleanupSafetySummary(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        SafetyCountPill(
-            label = "All",
-            count = totalCount,
-            background = if (isDarkMode) Color(0x22FFFFFF) else Color(0x0F000000),
-            foreground = if (isDarkMode) Color(0xFFE5E7EB) else Color(0xFF374151),
-            selected = selectedSafety == null,
-            onClick = { onSafetyFilterChange(null) }
-        )
         SafetyCountPill(
             label = "Safe to Remove",
             count = safeCount,
@@ -987,7 +977,7 @@ private fun CleanupEmptyResultState(
             Text(
                 text = when {
                     safetyFilter != null ->
-                        "Choose another safety category or select All to see the remaining items."
+                        "Choose another safety category or click the active tag again to see all items."
                     hasItems && filterQuery.isNotBlank() -> "Try a different search term or clear the filter."
                     mode == CleanupMode.LEFTOVER_APPDATA ->
                         "Every detected app-data folder matches an installed application or driver."
