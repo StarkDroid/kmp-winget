@@ -8,7 +8,7 @@ import com.velocity.kmpwinget.domain.model.DriverPackage
 import com.velocity.kmpwinget.domain.model.OperationResult
 import com.velocity.kmpwinget.domain.repository.IDriverRepository
 import com.velocity.kmpwinget.domain.service.VersionComparator
-import com.velocity.kmpwinget.platform.WindowsUpdateLauncher
+import com.velocity.kmpwinget.platform.WindowsDriverUpdateInstaller
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -51,12 +51,19 @@ class DriverRepositoryImpl : IDriverRepository {
         }
 
         val resolved = drivers.map { driver ->
-            val cleanDriver = driver.copy(availableVersion = null, availableUpdateTitle = null)
+            val cleanDriver = driver.copy(
+                availableVersion = null,
+                availableUpdateTitle = null,
+                availableUpdateId = null,
+                availableUpdateRevision = null
+            )
             val update = findUpdateForDriver(driver, updates)
             if (update?.version != null) {
                 cleanDriver.copy(
                     availableVersion = update.version,
-                    availableUpdateTitle = update.title
+                    availableUpdateTitle = update.title,
+                    availableUpdateId = update.updateId,
+                    availableUpdateRevision = update.revisionNumber
                 )
             } else {
                 cleanDriver
@@ -67,32 +74,85 @@ class DriverRepositoryImpl : IDriverRepository {
     }
 
     override suspend fun updateDriver(driver: DriverPackage): Flow<OperationResult> = flow {
-        val status = if (driver.hasUpdate) {
-            "Opening Windows Update for ${driver.displayName} ${driver.availableVersion}"
+        emit(
+            OperationResult.Loading(
+                title = "Checking for Driver Updates",
+                message = "Searching Windows Update for ${driver.displayName}...",
+                currentProgress = 0.1f
+            )
+        )
+
+        val update = if (driver.hasUpdate && !driver.availableUpdateId.isNullOrBlank()) {
+            // The update was already resolved from the Windows Update Agent, so we
+            // can go straight to download and install using its stable identity.
+            WindowsUpdateDriver(
+                title = driver.availableUpdateTitle ?: driver.displayName,
+                version = driver.availableVersion,
+                date = null,
+                updateId = driver.availableUpdateId,
+                revisionNumber = driver.availableUpdateRevision
+            )
         } else {
-            "Triggering a Windows Update driver scan for ${driver.displayName}"
+            val search = WindowsUpdateDriverScanner.searchDriverUpdatesResult()
+            if (!search.isSuccess) {
+                emit(
+                    OperationResult.Error(
+                        message = "Could not check for driver updates.",
+                        details = search.error,
+                        logOutput = search.error.orEmpty()
+                    )
+                )
+                return@flow
+            }
+
+            cachedUpdates = search.updates
+            lastUpdateSearchAt = System.currentTimeMillis()
+            findUpdateForDriver(driver, search.updates)
+        }
+
+        if (update == null) {
+            emit(
+                OperationResult.Success(
+                    message = "No driver update available for ${driver.displayName}.",
+                    details = "Windows Update reports that the installed version " +
+                        "${driver.driverVersion.ifBlank { "of this driver" }} is current."
+                )
+            )
+            return@flow
         }
 
         emit(
             OperationResult.Loading(
-                title = "Windows Update",
-                message = status,
-                currentProgress = 0.5f
+                title = "Installing Driver Update",
+                message = "Downloading ${update.title.ifBlank { driver.displayName }}...",
+                currentProgress = 0.35f
             )
         )
 
-        if (WindowsUpdateLauncher.openDriverUpdates()) {
-            val message = if (driver.hasUpdate) {
-                "Windows Update was opened. Review the driver update for ${driver.displayName} (${driver.availableVersion})."
-            } else {
-                "Windows Update was opened and a driver scan was requested for ${driver.displayName}."
-            }
-            emit(OperationResult.Success(message = message))
+        val result = WindowsDriverUpdateInstaller.install(update)
+        if (result.success) {
+            // Force the next refresh to re-query WUA instead of reusing the
+            // pre-installation search cache.
+            cachedUpdates = emptyList()
+            lastUpdateSearchAt = 0L
+            emit(
+                OperationResult.Success(
+                    message = result.message,
+                    details = buildString {
+                        append("Windows Update Agent installed the driver package.")
+                        if (result.rebootRequired) {
+                            append(" A system restart is required to complete the installation.")
+                        }
+                    },
+                    logOutput = result.logOutput
+                )
+            )
         } else {
             emit(
                 OperationResult.Error(
-                    message = "Could not open Windows Update on this system.",
-                    details = "Open Settings > Windows Update manually to check for driver updates."
+                    message = result.message,
+                    details = result.details,
+                    logOutput = result.logOutput
                 )
             )
         }

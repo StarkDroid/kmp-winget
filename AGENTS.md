@@ -78,8 +78,8 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 ├── platform/
 │   ├── WindowsNativeBridge.kt         # JNA DWM titlebar dark/light theme integration
 │   ├── WindowsIconLoader.kt           # Extracts executable icons for package rows
-│   ├── WindowsFileActions.kt          # Explorer reveal and safe Recycle Bin moves
-│   └── WindowsUpdateLauncher.kt       # Opens Windows Update / triggers driver scans
+│   ├── WindowsDriverUpdateInstaller.kt # Elevated WUA driver download and installation
+│   └── WindowsFileActions.kt          # Explorer reveal and safe Recycle Bin moves
 ├── theme/
 │   ├── Color.kt                       # Material 3 & Islands color definitions
 │   ├── ColorScheme.kt                 # Light and Dark Material 3 color schemes
@@ -126,7 +126,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 ### 3. Driver Updates
 - **Installed Drivers**: Enumerate the Windows Driver Store with `pnputil.exe /enum-drivers`; parse output with the system code page, not UTF-8.
 - **Update Source of Truth**: Driver updates must come from the Windows Update Agent (`Microsoft.Update.Session`, `Type='Driver'`). Never infer driver updates from a WinGet search: WinGet is an application package manager and has no driver catalog.
-- **Installation Surface**: Open Windows Update (`ms-settings:windowsupdate` / `UsoClient StartScan`) for installation. Never silently install driver packages; Windows must perform the OEM compatibility check.
+- **Installation Surface**: Download and install the specific WUA driver package from inside the app using `WindowsDriverUpdateInstaller`. It launches an elevated helper (standard UAC prompt) and returns success/error, download, and reboot details. Never redirect the user to Windows Update settings, and never install without an explicit user action.
 - **Version Checks**: Use `VersionComparator.isNewer` before marking `DriverPackage.hasUpdate`.
 
 ### 4. Window & Native Theming Rules

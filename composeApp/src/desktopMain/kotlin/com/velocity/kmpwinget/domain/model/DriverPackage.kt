@@ -63,7 +63,9 @@ data class DriverPackage(
     val driverVersion: String,
     val signerName: String? = null,
     val availableVersion: String? = null,
-    val availableUpdateTitle: String? = null
+    val availableUpdateTitle: String? = null,
+    val availableUpdateId: String? = null,
+    val availableUpdateRevision: Int? = null
 ) {
     val displayName: String
         get() = "$providerName ${driverClass.displayName} ($originalName)"

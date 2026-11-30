@@ -25,7 +25,7 @@ A modern, high-performance Windows package manager built with **Kotlin Multiplat
 - ⚡ **High-Performance Direct Process Engine**: Direct non-blocking WinGet CLI execution with streamable output logs and a JNA Win32 Registry scanner for instantaneous initial load times (<30ms).
 - 🔄 **Local & Non-WinGet App Updates**: Intelligent semantic version comparator and WinGet catalog resolver that automatically detects and triggers updates for apps installed via EXE, MSI, or Add/Remove Programs.
 - 🧩 **Driver Store Management**: Enumerates installed driver packages with `pnputil`, groups them by device class, and removes obsolete driver packages on demand.
-- 🪟 **Windows Update Driver Discovery**: Driver updates are resolved from the **Windows Update Agent (WUA)** driver catalog and installed through Windows Update. WinGet is intentionally never used as a driver update source.
+- 🪟 **In-App Driver Updates via Windows Update Agent**: Driver updates are resolved from the **Windows Update Agent (WUA)** driver catalog, downloaded, and installed from inside the app through an elevated helper with clear success/error results. WinGet is intentionally never used as a driver update source.
 - 🗑️ **Safe & Batch Operations**: Multi-select mode with safety confirmation modals to upgrade or uninstall multiple applications in batch.
 - 🔍 **Real-Time Search & Smart Filtering**: Instant debounced search by name, ID, publisher, with filters by source (`winget`, `msstore`, `local`) and multi-criteria sorting.
 - 🧹 **System & Maintenance Dashboard**: Live CPU/RAM/network telemetry, real driver-store VRAM detection, storage drive breakdown (C:, D:, etc.), one-click Windows Disk Cleanup launcher, and WinGet source/cache optimization.
@@ -56,7 +56,7 @@ graph TD
 
 - **Domain Layer**: Clean business entities (`Package`, `DriverPackage`, `CleanupItem`, `PackageFilter`, `SystemStats`, `OperationResult`), domain services (`VersionComparator`, `PackageDeduplicator`), and use cases (`GetPackagesUseCase`, `UpgradePackageUseCase`, `UninstallPackageUseCase`, `BatchOperationUseCase`, `SystemToolsUseCase`, `GetDriversUseCase`, `UpdateDriverUseCase`, `CleanupUseCase`).
 - **Data Layer**: Direct process executor (`WinGetExecutor`), positional column parser (`WinGetParser`), JNA Win32 Registry scanner (`WindowsRegistryScanner`), Driver Store scanner (`WindowsDriverStoreScanner`), Windows Update Agent driver scanner (`WindowsUpdateDriverScanner`), cleanup filesystem scanner (`WindowsCleanupScanner`), and repositories with cache-first emissions.
-- **Platform Layer**: Native Windows integrations (`WindowsNativeBridge` for DWM theming, `WindowsIconLoader`, `WindowsUpdateLauncher`, `WindowsFileActions` for Explorer reveal and Recycle Bin moves).
+- **Platform Layer**: Native Windows integrations (`WindowsNativeBridge` for DWM theming, `WindowsIconLoader`, `WindowsDriverUpdateInstaller` for elevated WUA driver installs, `WindowsFileActions` for Explorer reveal and Recycle Bin moves).
 - **Presentation Layer**: Compose Multiplatform Desktop with Material 3 Islands theme, glowing tab underglow, and reactive ViewModel state flows.
 - **Dependency Injection**: Koin 4.2.2 (`koin-compose-viewmodel`).
 
@@ -66,7 +66,8 @@ WinGet is an application package manager and does not publish a driver catalog. 
 
 - Installed drivers are enumerated from the Windows Driver Store with `pnputil /enum-drivers`.
 - Available driver updates are searched through the **Windows Update Agent** (`Microsoft.Update.Session`, `Type='Driver'`).
-- Installing a driver update opens Windows Update, where Windows performs the OEM compatibility check and installation. The app never silently installs driver packages.
+- **Scan / Update** performs a fresh WUA check for that driver inside the app. If a newer package exists, it is downloaded and installed through WUA in the app; otherwise the app reports that the driver is already current.
+- Installation requires administrator rights and shows the standard Windows UAC prompt. The app never opens Windows Update settings and reports the WUA install result (including reboot requirements) in its own result dialog.
 
 ---
 
