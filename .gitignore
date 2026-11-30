@@ -2,7 +2,6 @@
 .kotlin
 .gradle
 **/build/
-tools/kmpwinget-helper/target/
 xcuserdata
 !src/**/build/
 local.properties
