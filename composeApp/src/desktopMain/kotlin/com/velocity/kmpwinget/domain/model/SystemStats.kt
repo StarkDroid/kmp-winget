@@ -24,6 +24,7 @@ data class LiveSystemTelemetry(
     val gpuName: String = "Dedicated GPU",
     val gpuUsagePercent: Float = 0f,
     val gpuUsageAvailable: Boolean = false,
+    val gpuTemperatureCelsius: Int? = null,
     val vramTotalGb: Double = 0.0,
 
     val downloadSpeedKbps: Double = 0.0,

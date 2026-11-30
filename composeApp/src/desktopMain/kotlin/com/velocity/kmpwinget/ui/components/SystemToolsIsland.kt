@@ -146,6 +146,13 @@ fun SystemToolsIsland(
                 ) {
                     // GPU Card
                     Box(modifier = Modifier.weight(1f)) {
+                        val gpuDetails = buildList {
+                            if (telemetry.vramTotalGb > 0) {
+                                add("${telemetry.vramTotalGb} GB VRAM")
+                            }
+                            telemetry.gpuTemperatureCelsius?.let { add("${it}°C") }
+                        }.joinToString(" • ").ifBlank { "Display Controller" }
+
                         TelemetryCard(
                             title = "Graphics (GPU)",
                             name = telemetry.gpuName,
@@ -154,18 +161,14 @@ fun SystemToolsIsland(
                             } else {
                                 "N/A"
                             },
-                            secondaryStat = if (telemetry.vramTotalGb > 0) {
-                                "${telemetry.vramTotalGb} GB VRAM"
-                            } else {
-                                "Display Controller"
-                            },
+                            secondaryStat = gpuDetails,
                             icon = Icons.TwoTone.VideogameAsset,
                             progress = if (telemetry.gpuUsageAvailable) {
                                 (telemetry.gpuUsagePercent / 100f).coerceIn(0f, 1f)
                             } else {
                                 0f
                             },
-                            badgeText = null,
+                            badgeText = telemetry.gpuTemperatureCelsius?.let { "${it}°C" },
                             isDarkMode = isDarkMode,
                             accentColor = Color(0xFF10B981)
                         )

@@ -10,6 +10,8 @@ import com.sun.jna.platform.win32.WinDef.DWORDLONG
 import com.sun.jna.platform.win32.WinReg
 import com.sun.jna.win32.StdCallLibrary
 import com.velocity.kmpwinget.domain.model.LiveSystemTelemetry
+import com.velocity.kmpwinget.platform.GpuUsageTelemetry
+import com.velocity.kmpwinget.platform.IntelGpuTelemetry
 import com.velocity.kmpwinget.platform.WindowsNativeBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -227,7 +229,11 @@ object WindowsHardwareMonitor {
             }
         } catch (_: Throwable) {}
 
-        // 4. System Uptime calculation
+        // 4. GPU usage and temperature (vendor-neutral performance counters + Intel IGCL)
+        val gpuUsage = GpuUsageTelemetry.readUsagePercent()
+        val gpuTemperature = IntelGpuTelemetry.readTemperatureCelsius()
+
+        // 5. System Uptime calculation
         val uptimeStr = try {
             val uptimeMs = ManagementFactory.getRuntimeMXBean().uptime
             val seconds = uptimeMs / 1000
@@ -257,8 +263,9 @@ object WindowsHardwareMonitor {
             ramUsagePercent = ramPercent.coerceIn(1f, 100f),
 
             gpuName = gpuName,
-            gpuUsagePercent = 0f,
-            gpuUsageAvailable = false,
+            gpuUsagePercent = gpuUsage ?: 0f,
+            gpuUsageAvailable = gpuUsage != null,
+            gpuTemperatureCelsius = gpuTemperature,
             vramTotalGb = gpuVramGb,
 
             downloadSpeedKbps = downloadKbps,
