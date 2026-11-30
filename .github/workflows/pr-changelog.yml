@@ -1,0 +1,49 @@
+name: PR Changelog
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-changelog-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  update-description:
+    name: Regenerate PR Changelog
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate Changelog
+        shell: bash
+        run: |
+          VERSION=$(python - <<'PY'
+          import re
+          from pathlib import Path
+          content = Path("composeApp/build.gradle.kts").read_text(encoding="utf-8")
+          match = re.search(r'version\s*=\s*"([^"]+)"', content)
+          if not match:
+              raise SystemExit("Unable to read the app version")
+          print(match.group(1))
+          PY
+          )
+          python scripts/changelog.py --version "$VERSION" --output changelog.json
+
+      - name: Update PR Description
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python scripts/update_pr_body.py

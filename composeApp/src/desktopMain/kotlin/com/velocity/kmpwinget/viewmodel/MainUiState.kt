@@ -1,6 +1,7 @@
 package com.velocity.kmpwinget.viewmodel
 
 import com.velocity.kmpwinget.domain.model.BackgroundQueueState
+import com.velocity.kmpwinget.domain.model.AppUpdateInfo
 import com.velocity.kmpwinget.domain.model.DriverClass
 import com.velocity.kmpwinget.domain.model.DriverPackage
 import com.velocity.kmpwinget.domain.model.NavigationTab
@@ -36,7 +37,14 @@ data class MainUiState(
     val inspectingPackage: Package? = null,
     val packageDetails: PackageDetails? = null,
     val isLoadingDetails: Boolean = false,
-    val cleanup: CleanupUiState = CleanupUiState()
+    val cleanup: CleanupUiState = CleanupUiState(),
+    val showAppUpdateDialog: Boolean = false,
+    val appUpdateInfo: AppUpdateInfo? = null,
+    val isCheckingAppUpdate: Boolean = false,
+    val isDownloadingAppUpdate: Boolean = false,
+    val appUpdateProgress: Float? = null,
+    val appUpdateError: String? = null,
+    val appUpdateInstallerLaunched: Boolean = false
 ) {
     val totalInstalledCount: Int
         get() = allPackages.size

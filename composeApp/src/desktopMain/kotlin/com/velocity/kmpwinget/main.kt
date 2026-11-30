@@ -47,7 +47,7 @@ fun main() {
                 WindowsNativeBridge.applyTheme(window, isDarkMode)
             }
 
-            MainScreen(viewModel = viewModel)
+            MainScreen(viewModel = viewModel, onExit = ::exitApplication)
         }
     }
 }

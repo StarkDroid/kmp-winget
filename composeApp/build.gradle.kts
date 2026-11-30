@@ -23,6 +23,22 @@ val rustToolchain = providers.gradleProperty("rustToolchain")
 val helperProjectDir = rootProject.layout.projectDirectory.dir("tools/kmpwinget-helper")
 val helperSource = helperProjectDir.file("target/release/kmpwinget-helper.exe")
 val appResourcesDir = layout.buildDirectory.dir("appResources")
+val generatedChangelogDir = layout.buildDirectory.dir("generated/changelog")
+
+val generateChangelog = tasks.register<Exec>("generateChangelog") {
+    group = "build"
+    description = "Generates the shared app changelog from git history."
+    commandLine(
+        "python",
+        rootProject.file("scripts/changelog.py"),
+        "--version", project.version.toString(),
+        "--output", generatedChangelogDir.get().file("changelog.json").asFile.absolutePath
+    )
+    inputs.file(rootProject.file("scripts/changelog.py"))
+    inputs.files(rootProject.file("gradle/libs.versions.toml"))
+    inputs.property("appVersion", project.version.toString())
+    outputs.file(generatedChangelogDir.map { it.file("changelog.json") })
+}
 
 val buildRustHelper = tasks.register<Exec>("buildRustHelper") {
     group = "build"
@@ -57,10 +73,11 @@ tasks.named("assemble") {
 tasks.matching {
     it.name == "run" ||
         it.name == "prepareAppResources" ||
+        it.name == "desktopProcessResources" ||
         it.name.startsWith("createDistributable") ||
         it.name.startsWith("package")
 }.configureEach {
-    dependsOn(copyRustHelper)
+    dependsOn(copyRustHelper, generateChangelog)
 }
 
 kotlin {
@@ -68,6 +85,8 @@ kotlin {
     
     sourceSets {
         val desktopMain by getting
+        
+        desktopMain.resources.srcDir(generatedChangelogDir)
         
         commonMain.dependencies {
             implementation(compose.runtime)
@@ -119,6 +138,7 @@ compose.desktop {
                 "java.logging",
                 "java.management",
                 "java.naming",
+                "java.net.http",
                 "java.prefs",
                 "jdk.charsets",
                 "jdk.unsupported"

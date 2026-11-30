@@ -18,6 +18,10 @@ A modern, high-performance Windows package manager built with **Kotlin Multiplat
 
 ![Device drivers](static/Drivers.png)
 
+| Cleanup & Safety | System Telemetry | In-App Update |
+| :---: | :---: | :---: |
+| ![Cleanup](static/Cleanup.png) | ![System telemetry](static/System.png) | ![App update](static/Update.png) |
+
 ## ✨ Modern Features & Highlights
 
 - 🏝️ **"Islands" Theme Layout**: Structured into clean, elevated Island containers (Header Island, Nav & Controls Island, Main Table Island, System Tools Island) rather than repetitive individual card boxes.
@@ -28,12 +32,13 @@ A modern, high-performance Windows package manager built with **Kotlin Multiplat
 - 🪟 **In-App Driver Updates via Windows Update Agent**: Driver updates are resolved from the **Windows Update Agent (WUA)** driver catalog, downloaded, and installed from inside the app through an elevated helper with clear success/error results. WinGet is intentionally never used as a driver update source.
 - 🗑️ **Safe & Batch Operations**: Multi-select mode with safety confirmation modals to upgrade or uninstall multiple applications in batch.
 - 🔍 **Real-Time Search & Smart Filtering**: Instant debounced search by name, ID, publisher, with filters by source (`winget`, `msstore`, `local`) and multi-criteria sorting.
-- 🧹 **System & Maintenance Dashboard**: Live CPU/RAM/network telemetry, real driver-store VRAM detection, storage drive breakdown (C:, D:, etc.), one-click Windows Disk Cleanup launcher, and WinGet source/cache optimization.
+- 🧹 **System & Maintenance Dashboard**: Live CPU/RAM/network telemetry, real driver-store VRAM, live GPU utilization and temperature (Windows GPU counters + Intel IGCL), storage drive breakdown (C:, D:, etc.), one-click Windows Disk Cleanup launcher, and WinGet source/cache optimization.
 - 🧼 **Dedicated Cleanup Page**: Scans application-data roots for folders that no longer match an installed app or driver, finds empty folder chains on a selected drive, and moves confirmed selections to the Recycle Bin with per-item Explorer reveal.
-- 🛡️ **Safety Scoring & Scan Progress**: Each cleanup candidate is tagged **Safe to Remove**, **Recently Used**, or **In Use** based on running-process usage and modification recency, with one-click selection of safe items, tag filters, and a live scan percentage.
+- 🛡️ **Safety Scoring & Scan Progress**: Each cleanup candidate is tagged **Safe to Remove**, **Recently Used**, or **In Use** based on running-process usage and modification recency, with one-click selection of safe items, toggleable tag filters, and a live scan percentage.
+- ⬆️ **In-App Updates & Changelog**: The header update button checks GitHub releases, shows the generated changelog, downloads the matching installer, and launches the update without leaving the app.
 - 🌗 **Adaptive Material 3 Dark/Light Theming**: Clean single-switch theme toggle with smooth animation and native Windows title bar synchronization.
 - 📜 **Live Operation Terminal**: Real-time live log drawer in operation dialogs to view stdout/stderr streaming from package management operations.
-- 🚀 **Automated Releases**: Every merge to `main` builds `.msi` and `.exe` installers, generates a changelog from commit history, and publishes a GitHub release with SHA-256 checksums.
+- 🚀 **PR-Aware Release Automation**: Every PR is treated as a release preview. CI regenerates the next version and changelog on each push and writes the exact block into the PR description; merging to `main` publishes the same changelog with `.msi`/`.exe` installers and SHA-256 checksums.
 
 ---
 
@@ -45,18 +50,20 @@ The app follows **Clean Architecture & MVI (Model-View-Intent)** principles with
 graph TD
     UI[Compose UI / Islands Theme Layout] -->|Intents| VM[MainViewModel - StateFlow]
     VM -->|Use Cases| UC[Domain UseCases]
-    UC -->|Repository Interfaces| Repos[IPackageRepository / IDriverRepository / ISystemRepository / ICleanupRepository]
+    UC -->|Repository Interfaces| Repos[IPackageRepository / IDriverRepository / ISystemRepository / ICleanupRepository / IAppUpdateRepository]
     Repos -->|Data Sources| DS1[Direct WinGet Executor]
     Repos -->|Data Sources| DS2[Win32 Registry Scanner via JNA]
     Repos -->|Data Sources| DS3[Driver Store Scanner via pnputil]
     Repos -->|Data Sources| DS4[Windows Update Agent Driver Search]
     Repos -->|Data Sources| DS5[Windows Cleanup Scanner]
     Repos -->|Data Sources| DS6[Version Comparator Engine]
+    Repos -->|Data Sources| DS7[GitHub Releases API]
+    Repos -->|Data Sources| DS8[Rust Native Helper]
 ```
 
-- **Domain Layer**: Clean business entities (`Package`, `DriverPackage`, `CleanupItem`, `PackageFilter`, `SystemStats`, `OperationResult`), domain services (`VersionComparator`, `PackageDeduplicator`), and use cases (`GetPackagesUseCase`, `UpgradePackageUseCase`, `UninstallPackageUseCase`, `BatchOperationUseCase`, `SystemToolsUseCase`, `GetDriversUseCase`, `UpdateDriverUseCase`, `CleanupUseCase`).
-- **Data Layer**: Direct process executor (`WinGetExecutor`), positional column parser (`WinGetParser`), JNA Win32 Registry scanner (`WindowsRegistryScanner`), Driver Store scanner (`WindowsDriverStoreScanner`), Windows Update Agent bridge (`WindowsUpdateDriverScanner` + Rust helper), cleanup scanner bridge (`WindowsCleanupHelper` + Rust helper), and repositories with cache-first emissions.
-- **Platform Layer**: Native Windows integrations (`WindowsNativeBridge` for DWM theming, `WindowsIconLoader`, `WindowsHelper` for the Rust sidecar, `WindowsDriverUpdateInstaller` for elevated WUA driver installs, `WindowsFileActions` for Explorer reveal and Recycle Bin moves).
+- **Domain Layer**: Clean business entities (`Package`, `DriverPackage`, `CleanupItem`, `AppUpdateInfo`, `PackageFilter`, `SystemStats`, `OperationResult`), domain services (`VersionComparator`, `PackageDeduplicator`), and use cases (`GetPackagesUseCase`, `UpgradePackageUseCase`, `UninstallPackageUseCase`, `BatchOperationUseCase`, `SystemToolsUseCase`, `GetDriversUseCase`, `UpdateDriverUseCase`, `CleanupUseCase`, `AppUpdateUseCase`).
+- **Data Layer**: Direct process executor (`WinGetExecutor`), positional column parser (`WinGetParser`), JNA Win32 Registry scanner (`WindowsRegistryScanner`), Driver Store scanner (`WindowsDriverStoreScanner`), Windows Update Agent bridge (`WindowsUpdateDriverScanner` + Rust helper), cleanup scanner bridge (`WindowsCleanupHelper` + Rust helper), GitHub Releases API update checker (`AppUpdateRepositoryImpl`), and repositories with cache-first emissions.
+- **Platform Layer**: Native Windows integrations (`WindowsNativeBridge` for DWM theming, `WindowsIconLoader`, `WindowsHelper` for the Rust sidecar, `WindowsDriverUpdateInstaller` for elevated WUA driver installs, `GpuUsageTelemetry` for Windows GPU counters, `IntelGpuTelemetry` for Intel temperature sensors, `WindowsFileActions` for Explorer reveal and Recycle Bin moves).
 - **Native Helper**: A small Rust binary (`tools/kmpwinget-helper`) owns WUA COM calls and the drive-wide cleanup scanner. It streams JSON events, self-elevates for driver installs, and replaces the previous PowerShell dependency.
 - **Presentation Layer**: Compose Multiplatform Desktop with Material 3 Islands theme, glowing tab underglow, and reactive ViewModel state flows.
 - **Dependency Injection**: Koin 4.2.2 (`koin-compose-viewmodel`).
@@ -69,6 +76,14 @@ WinGet is an application package manager and does not publish a driver catalog. 
 - Available driver updates are searched through the **Windows Update Agent** (`Microsoft.Update.Session`, `Type='Driver'`).
 - **Scan / Update** performs a fresh WUA check for that driver inside the app. If a newer package exists, the row updates to show **Update Driver**; clicking that action downloads and installs the package through WUA without leaving the app. If no update exists, the app reports that the driver is already current.
 - Installation requires administrator rights and shows the standard Windows UAC prompt. The app never opens Windows Update settings and reports the WUA install result (including reboot requirements) in its own result dialog.
+
+### In-App Updates & Changelog
+
+- The header update button checks the latest GitHub release and shows the generated changelog.
+- When a newer release exists, the app downloads its `.msi` (or `.exe`) asset and launches the installer, then closes so the update can complete.
+- The app embeds `changelog.json`, generated from git history at build time.
+- `.github/workflows/pr-changelog.yml` regenerates the version and changelog on every PR push and writes the exact block into the PR description.
+- The release workflow uses the same `scripts/changelog.py` output, then appends installer checksums.
 
 ---
 

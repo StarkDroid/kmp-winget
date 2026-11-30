@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.ModeNight
+import androidx.compose.material.icons.twotone.SystemUpdateAlt
 import androidx.compose.material.icons.twotone.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +38,8 @@ import org.jetbrains.compose.resources.painterResource
 fun AppHeaderIsland(
     isDarkMode: Boolean,
     wingetVersion: String,
-    isWingetAvailable: Boolean = true
+    isWingetAvailable: Boolean = true,
+    onOpenUpdate: () -> Unit = {}
 ) {
     val rotation by animateFloatAsState(
         targetValue = if (isDarkMode) 180f else 0f,
@@ -119,6 +121,24 @@ fun AppHeaderIsland(
         }
 
         Spacer(Modifier.weight(1f))
+
+        // App Update
+        Box(
+            modifier = Modifier
+                .subtleIslandControl(shape = RoundedCornerShape(8.dp), isDarkMode = isDarkMode)
+                .clickable { onOpenUpdate() }
+                .padding(8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.TwoTone.SystemUpdateAlt,
+                contentDescription = "Check for app updates",
+                modifier = Modifier.size(18.dp),
+                tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+            )
+        }
+
+        Spacer(Modifier.width(8.dp))
 
         // Dark / Light Mode Toggle Button
         Box(

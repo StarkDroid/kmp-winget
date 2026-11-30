@@ -43,6 +43,12 @@ sealed interface MainUiIntent {
     data class InspectPackage(val pkg: Package) : MainUiIntent
     data object DismissPackageDetails : MainUiIntent
 
+    data object OpenAppUpdateDialog : MainUiIntent
+    data object DismissAppUpdateDialog : MainUiIntent
+    data object CheckAppUpdate : MainUiIntent
+    data object DownloadAppUpdate : MainUiIntent
+    data object ClearAppUpdateError : MainUiIntent
+
     data class ChangeCleanupMode(val mode: CleanupMode) : MainUiIntent
     data class SelectCleanupDrive(val root: String) : MainUiIntent
     data object ScanCleanup : MainUiIntent

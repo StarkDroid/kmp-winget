@@ -56,6 +56,11 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -209,42 +214,15 @@ jobs:
           $msiHash = if ($msiPath) { (Get-FileHash -Path $msiPath.FullName -Algorithm SHA256).Hash } else { 'N/A' }
           $exeHash = if ($exePath) { (Get-FileHash -Path $exePath.FullName -Algorithm SHA256).Hash } else { 'N/A' }
 
-          $tags = @(git tag --sort=-v:refname)
-          $previousTag = $tags | Where-Object { $_ -ne $env:TAG_NAME } | Select-Object -First 1
-          $range = if ($previousTag) { "$previousTag..HEAD" } else { 'HEAD' }
-          $rawCommits = git log $range --pretty=format:"%s"
+          python scripts/changelog.py --version $env:NEW_VERSION --output changelog.json
+          $changelog = (Get-Content changelog.json -Raw | ConvertFrom-Json).changelog_markdown
 
-          $features = @()
-          $improvements = @()
-          $fixes = @()
-
-          foreach ($msg in ($rawCommits -split "`n")) {
-              $clean = $msg.Trim()
-              if ($clean -eq '' -or $clean -match '^Bump version\b' -or $clean -match '^Merge (branch|pull request)\b') {
-                  continue
-              }
-
-              if ($clean -match '^(Add|Implement|Support|Create|Introduce)\b' -or $clean -match '^feat(\(.+\))?:') {
-                  $features += "- ✨ $clean"
-              } elseif ($clean -match '^(Fix|Resolve|Correct)\b' -or $clean -match '^fix(\(.+\))?:') {
-                  $fixes += "- 🐛 $clean"
-              } elseif ($clean -match '^(Update|Upgrade|Refactor|Enhance|Improve|Clean|Optimize|Modernize|Rename|Move|Replace|Remove|Bump|Migrate)\b' -or
-                        $clean -match '^(refactor|perf|chore|build|ci|style|test)(\(.+\))?:') {
-                  $improvements += "- ⚡ $clean"
-              } else {
-                  $improvements += "- 🔹 $clean"
-              }
-          }
-
-          $lines = @('## What''s Changed', '')
-          if ($features.Count -gt 0) { $lines += $features }
-          if ($improvements.Count -gt 0) { $lines += $improvements }
-          if ($fixes.Count -gt 0) { $lines += $fixes }
-          if ($features.Count + $improvements.Count + $fixes.Count -eq 0) {
-              $lines += '- 🔹 Maintenance release.'
-          }
-
-          $lines += @(
+          $lines = @(
+              '<!-- KMPWINGET_CHANGELOG_START -->',
+              "## Version $($env:NEW_VERSION)",
+              '',
+              $changelog,
+              '<!-- KMPWINGET_CHANGELOG_END -->',
               '',
               '### 📦 Installation Packages (SHA-256)',
               '',

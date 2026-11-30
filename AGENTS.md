@@ -50,6 +50,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │   │   ├── Package.kt                 # Core entity (supports local ARP & matched WinGet IDs)
 │   │   ├── DriverPackage.kt           # Driver Store entity & DriverClass taxonomy
 │   │   ├── Cleanup.kt                 # Cleanup modes, categories, items, and delete reports
+│   │   ├── AppUpdate.kt               # GitHub release/update metadata and changelog
 │   │   ├── PackageDetails.kt          # Rich details drawer payload
 │   │   ├── UpdateTask.kt              # Background queue task and queue state
 │   │   ├── OperationResult.kt         # Sealed hierarchy: Idle, Loading, Success, Error
@@ -59,6 +60,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │   │   ├── IPackageRepository.kt
 │   │   ├── IDriverRepository.kt
 │   │   ├── ICleanupRepository.kt
+│   │   ├── IAppUpdateRepository.kt
 │   │   └── ISystemRepository.kt
 │   ├── service/
 │   │   ├── VersionComparator.kt       # Multi-part semantic version comparison engine
@@ -72,6 +74,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │       ├── GetDriversUseCase.kt
 │       ├── UpdateDriverUseCase.kt
 │       ├── CleanupUseCase.kt
+│       ├── AppUpdateUseCase.kt
 │       └── SystemToolsUseCase.kt
 ├── di/
 │   └── Koin.kt                        # Dependency injection bindings
@@ -80,6 +83,8 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │   ├── WindowsIconLoader.kt           # Extracts executable icons for package rows
 │   ├── WindowsHelper.kt               # Locates and runs the Rust helper sidecar
 │   ├── WindowsDriverUpdateInstaller.kt # Elevated WUA driver download and installation
+│   ├── GpuUsageTelemetry.kt           # Windows GPU Engine performance counters
+│   ├── IntelGpuTelemetry.kt           # Intel IGCL temperature sensors
 │   └── WindowsFileActions.kt          # Explorer reveal and safe Recycle Bin moves
 ├── theme/
 │   ├── Color.kt                       # Material 3 & Islands color definitions
@@ -103,6 +108,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │       ├── OperationDialog.kt         # Modal progress dialog with live terminal log drawer
 │       ├── ConfirmUninstallDialog.kt  # Safe confirmation dialog for package removal
 │       ├── ConfirmCleanupDialog.kt    # Recycle Bin confirmation for cleanup selections
+│       ├── UpdateDialog.kt            # GitHub changelog and in-app app update dialog
 │       └── EmptyStateView.kt          # Clean empty state representations
 └── main.kt                            # Application entry point with native titlebar sync
 ```
@@ -117,6 +123,14 @@ tools/kmpwinget-helper/                # Rust helper (WUA search/install, cleanu
     ├── wua.rs                         # Windows Update Agent COM search/install
     ├── elevation.rs                   # ShellExecuteEx "runas" self-elevation
     └── cleanup.rs                     # Leftover app-data and empty-folder scanner
+```
+
+Shared release/changelog tooling lives in `scripts/`:
+
+```
+scripts/
+├── changelog.py                       # Version + changelog generator (PR, build, release)
+└── update_pr_body.py                  # Writes the exact changelog block into the PR body
 ```
 
 ---
@@ -170,3 +184,10 @@ tools/kmpwinget-helper/                # Rust helper (WUA search/install, cleanu
 - **JVM Flags**: Keep `-Xms64m`, `-Xmx768m`, `-XX:+UseG1GC`, and `-Dfile.encoding=UTF-8` in the packaged launcher.
 - **Signing**: Sign both the launcher and the helper binary in release builds. Never sign or ship an unsigned helper.
 - **CI Toolchain**: GitHub Actions must install a Rust toolchain before Gradle packaging. Local builds without MSVC use `-PrustToolchain=stable-x86_64-pc-windows-gnu` with MinGW.
+
+### 8. App Updates, Changelog & Telemetry Rules
+- **Single Changelog Source**: `scripts/changelog.py` is the only version/changelog generator. The app build, PR workflow, and release workflow must all use it.
+- **PR Release Preview**: Every PR is treated as the next release preview. `.github/workflows/pr-changelog.yml` must regenerate the block on every push and update the PR description between the `KMPWINGET_CHANGELOG_START/END` markers.
+- **In-App Updates**: Check the latest GitHub release over HTTPS, prefer the `.msi` asset, then `.exe`; download to a temporary directory, launch the installer, and exit the app. Never auto-install without an explicit user click.
+- **Embedded Fallback**: `changelog.json` is generated into desktop resources at build time and used when the app is already current or GitHub is unreachable.
+- **GPU Telemetry**: GPU utilization comes from the Windows GPU Engine PDH counters; temperature is best-effort through Intel IGCL (or nullable for unsupported vendors). Never show a fabricated temperature; display `N/A` when unavailable.

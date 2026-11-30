@@ -18,6 +18,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -39,12 +40,19 @@ import org.koin.compose.koinInject
 
 @Composable
 fun MainScreen(
-    viewModel: MainViewModel = koinInject()
+    viewModel: MainViewModel = koinInject(),
+    onExit: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     val isDarkMode = ThemeState.isDarkMode.value
     val listState = rememberLazyListState()
+
+    LaunchedEffect(uiState.appUpdateInstallerLaunched) {
+        if (uiState.appUpdateInstallerLaunched) {
+            onExit()
+        }
+    }
 
     AppTheme(isDarkTheme = isDarkMode) {
         // Operation Progress & Live Logs Modal Dialog (Used for single foreground actions)
@@ -109,6 +117,21 @@ fun MainScreen(
             )
         }
 
+        // App Update Dialog
+        if (uiState.showAppUpdateDialog) {
+            UpdateDialog(
+                info = uiState.appUpdateInfo,
+                isChecking = uiState.isCheckingAppUpdate,
+                isDownloading = uiState.isDownloadingAppUpdate,
+                progress = uiState.appUpdateProgress,
+                error = uiState.appUpdateError,
+                isDarkMode = isDarkMode,
+                onCheckAgain = { viewModel.onIntent(MainUiIntent.CheckAppUpdate) },
+                onDownload = { viewModel.onIntent(MainUiIntent.DownloadAppUpdate) },
+                onDismiss = { viewModel.onIntent(MainUiIntent.DismissAppUpdateDialog) }
+            )
+        }
+
         // Main Background Canvas
         Box(
             modifier = Modifier
@@ -125,7 +148,8 @@ fun MainScreen(
                 AppHeaderIsland(
                     isDarkMode = isDarkMode,
                     wingetVersion = uiState.systemStats.wingetVersion,
-                    isWingetAvailable = uiState.systemStats.isWingetAvailable
+                    isWingetAvailable = uiState.systemStats.isWingetAvailable,
+                    onOpenUpdate = { viewModel.onIntent(MainUiIntent.OpenAppUpdateDialog) }
                 )
 
                 // Island 2: Navigation & Controls Island (Tabs with Luminous Underglow + Search/Filters)

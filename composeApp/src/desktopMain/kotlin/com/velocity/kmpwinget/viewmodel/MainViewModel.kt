@@ -2,6 +2,7 @@ package com.velocity.kmpwinget.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.velocity.kmpwinget.core.BuildConfig
 import com.velocity.kmpwinget.core.Formatting
 import com.velocity.kmpwinget.domain.model.BackgroundQueueState
 import com.velocity.kmpwinget.domain.model.CleanupItem
@@ -20,6 +21,7 @@ import com.velocity.kmpwinget.domain.model.SourceFilterOption
 import com.velocity.kmpwinget.domain.model.TaskStatus
 import com.velocity.kmpwinget.domain.model.UpdateTask
 import com.velocity.kmpwinget.domain.usecase.BatchOperationUseCase
+import com.velocity.kmpwinget.domain.usecase.AppUpdateUseCase
 import com.velocity.kmpwinget.domain.usecase.CleanupUseCase
 import com.velocity.kmpwinget.domain.usecase.GetDriversUseCase
 import com.velocity.kmpwinget.domain.usecase.GetPackageDetailsUseCase
@@ -50,7 +52,8 @@ class MainViewModel(
     private val getDriversUseCase: GetDriversUseCase,
     private val updateDriverUseCase: UpdateDriverUseCase,
     private val getPackageDetailsUseCase: GetPackageDetailsUseCase,
-    private val cleanupUseCase: CleanupUseCase
+    private val cleanupUseCase: CleanupUseCase,
+    private val appUpdateUseCase: AppUpdateUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState())
@@ -265,6 +268,26 @@ class MainViewModel(
                         isLoadingDetails = false
                     )
                 }
+            }
+            is MainUiIntent.OpenAppUpdateDialog -> {
+                _uiState.update { it.copy(showAppUpdateDialog = true) }
+                checkAppUpdate()
+            }
+            is MainUiIntent.DismissAppUpdateDialog -> {
+                if (!_uiState.value.isDownloadingAppUpdate) {
+                    _uiState.update {
+                        it.copy(
+                            showAppUpdateDialog = false,
+                            appUpdateError = null,
+                            appUpdateProgress = null
+                        )
+                    }
+                }
+            }
+            is MainUiIntent.CheckAppUpdate -> checkAppUpdate()
+            is MainUiIntent.DownloadAppUpdate -> downloadAppUpdate()
+            is MainUiIntent.ClearAppUpdateError -> {
+                _uiState.update { it.copy(appUpdateError = null) }
             }
             is MainUiIntent.ChangeCleanupMode -> {
                 cancelCleanupScan(announce = false)
@@ -618,6 +641,73 @@ class MainViewModel(
                             resultMessage = "Could not open ${item.path}.",
                             resultIsError = true
                         )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun checkAppUpdate() {
+        val state = _uiState.value
+        if (state.isCheckingAppUpdate || state.isDownloadingAppUpdate) return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isCheckingAppUpdate = true,
+                    appUpdateError = null
+                )
+            }
+            val info = appUpdateUseCase.checkForUpdate(BuildConfig.APP_VERSION)
+            _uiState.update {
+                it.copy(
+                    isCheckingAppUpdate = false,
+                    appUpdateInfo = info,
+                    appUpdateError = info.error
+                )
+            }
+        }
+    }
+
+    private fun downloadAppUpdate() {
+        val state = _uiState.value
+        val info = state.appUpdateInfo ?: return
+        if (!info.isUpdateAvailable || info.downloadUrl.isNullOrBlank() || state.isDownloadingAppUpdate) return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isDownloadingAppUpdate = true,
+                    appUpdateProgress = 0f,
+                    appUpdateError = null
+                )
+            }
+            try {
+                val path = appUpdateUseCase.downloadInstaller(info) { progress ->
+                    _uiState.update { current ->
+                        current.copy(appUpdateProgress = progress)
+                    }
+                }
+                if (appUpdateUseCase.launchInstaller(path)) {
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingAppUpdate = false,
+                            appUpdateInstallerLaunched = true
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingAppUpdate = false,
+                            appUpdateError = "The downloaded installer could not be started."
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isDownloadingAppUpdate = false,
+                        appUpdateError = "Update download failed: ${e.message ?: "unknown error"}"
                     )
                 }
             }
