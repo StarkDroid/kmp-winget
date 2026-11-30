@@ -29,7 +29,8 @@
 ```
 composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 ├── core/
-│   └── BuildConfig.kt                 # App version and build constants
+│   ├── BuildConfig.kt                 # App version and build constants
+│   └── Formatting.kt                  # Shared byte-size and date formatting
 ├── data/
 │   ├── datasource/
 │   │   ├── WinGetExecutor.kt          # Direct WinGet CLI process runner (UTF-8, IO-streaming)
@@ -37,15 +38,18 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │   │   ├── WindowsRegistryScanner.kt  # JNA Win32 Registry scanner for instant (<30ms) app discovery
 │   │   ├── WindowsDriverStoreScanner.kt # pnputil /enum-drivers parser for installed drivers
 │   │   ├── WindowsUpdateDriverScanner.kt # Windows Update Agent driver search
+│   │   ├── WindowsCleanupScanner.kt   # Leftover app-data and empty-folder-chain scanner
 │   │   └── WindowsHardwareMonitor.kt  # Live CPU/RAM/network telemetry via Win32 + JNA
 │   └── repository/
 │       ├── PackageRepositoryImpl.kt   # IPackageRepository implementation with caching & local update matching
 │       ├── DriverRepositoryImpl.kt    # IDriverRepository implementation (Driver Store + WUA)
+│       ├── CleanupRepositoryImpl.kt   # ICleanupRepository scanning and Recycle Bin deletion
 │       └── SystemRepositoryImpl.kt    # ISystemRepository for disk space, cleanmgr, and diagnostics
 ├── domain/
 │   ├── model/
 │   │   ├── Package.kt                 # Core entity (supports local ARP & matched WinGet IDs)
 │   │   ├── DriverPackage.kt           # Driver Store entity & DriverClass taxonomy
+│   │   ├── Cleanup.kt                 # Cleanup modes, categories, items, and delete reports
 │   │   ├── PackageDetails.kt          # Rich details drawer payload
 │   │   ├── UpdateTask.kt              # Background queue task and queue state
 │   │   ├── OperationResult.kt         # Sealed hierarchy: Idle, Loading, Success, Error
@@ -54,6 +58,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │   ├── repository/
 │   │   ├── IPackageRepository.kt
 │   │   ├── IDriverRepository.kt
+│   │   ├── ICleanupRepository.kt
 │   │   └── ISystemRepository.kt
 │   ├── service/
 │   │   ├── VersionComparator.kt       # Multi-part semantic version comparison engine
@@ -66,12 +71,14 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │       ├── BatchOperationUseCase.kt
 │       ├── GetDriversUseCase.kt
 │       ├── UpdateDriverUseCase.kt
+│       ├── CleanupUseCase.kt
 │       └── SystemToolsUseCase.kt
 ├── di/
 │   └── Koin.kt                        # Dependency injection bindings
 ├── platform/
 │   ├── WindowsNativeBridge.kt         # JNA DWM titlebar dark/light theme integration
 │   ├── WindowsIconLoader.kt           # Extracts executable icons for package rows
+│   ├── WindowsFileActions.kt          # Explorer reveal and safe Recycle Bin moves
 │   └── WindowsUpdateLauncher.kt       # Opens Windows Update / triggers driver scans
 ├── theme/
 │   ├── Color.kt                       # Material 3 & Islands color definitions
@@ -87,11 +94,14 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │       ├── PackageTableRow.kt         # Sleek table row for package list (not individual cards)
 │       ├── DriversIsland.kt           # Device driver list, filters & actions
 │       ├── DriverTableRow.kt          # Driver class badges and row controls
+│       ├── CleanupIsland.kt           # Cleanup toolbar, progress, and results table
+│       ├── CleanupTableRow.kt         # Cleanup item row, category badge & Explorer reveal
 │       ├── BackgroundQueueIsland.kt   # Queued update progress panel
 │       ├── SelectionBarIsland.kt      # Floating / embedded batch action bar
 │       ├── SystemToolsIsland.kt       # Drive storage, telemetry & maintenance tools
 │       ├── OperationDialog.kt         # Modal progress dialog with live terminal log drawer
 │       ├── ConfirmUninstallDialog.kt  # Safe confirmation dialog for package removal
+│       ├── ConfirmCleanupDialog.kt    # Recycle Bin confirmation for cleanup selections
 │       └── EmptyStateView.kt          # Clean empty state representations
 └── main.kt                            # Application entry point with native titlebar sync
 ```
@@ -128,3 +138,10 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 - **Islands Theme**: Follow the unified Islands layout where UI sections are grouped into distinct elevated containers (`islandContainer`), rather than wrapping each table row in an individual card.
 - **Tab Underglow**: Navigation tabs must maintain the luminous underglow beam (`Modifier.tabUnderglow`) when active.
 - **Defensive Dialogs**: Always wrap dialog composables in explicit boolean/state checks in `MainScreen.kt` to prevent accidental uninitialized renders.
+
+### 6. Cleanup Safety Rules
+- **Never Delete Permanently**: Cleanup actions must move items to the Recycle Bin via `WindowsFileActions.moveToTrash`. Do not bypass this with `File.deleteRecursively()`.
+- **Opt-In Only**: Leftover detection is heuristic (the package model has no install-location field), so every item must be explicitly selected and confirmed before deletion.
+- **Path Guards**: Skip reparse points, symbolic links, system directories, and known package caches. Refuse any path containing protected segments (`Windows`, `System32`, `WinSxS`, `DriverStore`, `$Recycle.Bin`, etc.).
+- **Scan Robustness**: Run scans on `Dispatchers.IO`, check `coroutineContext.ensureActive()` so scans can be cancelled, report throttled progress, and cap traversal depth/visited entries to avoid stack overflows and multi-minute hangs.
+- **Mode Isolation**: `CleanupMode.LEFTOVER_APPDATA` scans app-data roots against installed app/driver tokens; `CleanupMode.EMPTY_FOLDERS` walks only the selected drive and never descends into protected system trees.

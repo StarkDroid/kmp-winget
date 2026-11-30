@@ -29,6 +29,7 @@ A modern, high-performance Windows package manager built with **Kotlin Multiplat
 - 🗑️ **Safe & Batch Operations**: Multi-select mode with safety confirmation modals to upgrade or uninstall multiple applications in batch.
 - 🔍 **Real-Time Search & Smart Filtering**: Instant debounced search by name, ID, publisher, with filters by source (`winget`, `msstore`, `local`) and multi-criteria sorting.
 - 🧹 **System & Maintenance Dashboard**: Live CPU/RAM/network telemetry, real driver-store VRAM detection, storage drive breakdown (C:, D:, etc.), one-click Windows Disk Cleanup launcher, and WinGet source/cache optimization.
+- 🧼 **Dedicated Cleanup Page**: Scans application-data roots for folders that no longer match an installed app or driver, finds empty folder chains on a selected drive, and moves confirmed selections to the Recycle Bin with per-item Explorer reveal.
 - 🌗 **Adaptive Material 3 Dark/Light Theming**: Clean single-switch theme toggle with smooth animation and native Windows title bar synchronization.
 - 📜 **Live Operation Terminal**: Real-time live log drawer in operation dialogs to view stdout/stderr streaming from package management operations.
 - 🚀 **Automated Releases**: Every merge to `main` builds `.msi` and `.exe` installers, generates a changelog from commit history, and publishes a GitHub release with SHA-256 checksums.
@@ -43,17 +44,18 @@ The app follows **Clean Architecture & MVI (Model-View-Intent)** principles with
 graph TD
     UI[Compose UI / Islands Theme Layout] -->|Intents| VM[MainViewModel - StateFlow]
     VM -->|Use Cases| UC[Domain UseCases]
-    UC -->|Repository Interfaces| Repos[IPackageRepository / IDriverRepository / ISystemRepository]
+    UC -->|Repository Interfaces| Repos[IPackageRepository / IDriverRepository / ISystemRepository / ICleanupRepository]
     Repos -->|Data Sources| DS1[Direct WinGet Executor]
     Repos -->|Data Sources| DS2[Win32 Registry Scanner via JNA]
     Repos -->|Data Sources| DS3[Driver Store Scanner via pnputil]
     Repos -->|Data Sources| DS4[Windows Update Agent Driver Search]
-    Repos -->|Data Sources| DS5[Version Comparator Engine]
+    Repos -->|Data Sources| DS5[Windows Cleanup Scanner]
+    Repos -->|Data Sources| DS6[Version Comparator Engine]
 ```
 
-- **Domain Layer**: Clean business entities (`Package`, `DriverPackage`, `PackageFilter`, `SystemStats`, `OperationResult`), domain services (`VersionComparator`, `PackageDeduplicator`), and use cases (`GetPackagesUseCase`, `UpgradePackageUseCase`, `UninstallPackageUseCase`, `BatchOperationUseCase`, `SystemToolsUseCase`, `GetDriversUseCase`, `UpdateDriverUseCase`).
-- **Data Layer**: Direct process executor (`WinGetExecutor`), positional column parser (`WinGetParser`), JNA Win32 Registry scanner (`WindowsRegistryScanner`), Driver Store scanner (`WindowsDriverStoreScanner`), Windows Update Agent driver scanner (`WindowsUpdateDriverScanner`), and repositories with cache-first emissions.
-- **Platform Layer**: Native Windows integrations (`WindowsNativeBridge` for DWM theming, `WindowsIconLoader`, `WindowsUpdateLauncher`).
+- **Domain Layer**: Clean business entities (`Package`, `DriverPackage`, `CleanupItem`, `PackageFilter`, `SystemStats`, `OperationResult`), domain services (`VersionComparator`, `PackageDeduplicator`), and use cases (`GetPackagesUseCase`, `UpgradePackageUseCase`, `UninstallPackageUseCase`, `BatchOperationUseCase`, `SystemToolsUseCase`, `GetDriversUseCase`, `UpdateDriverUseCase`, `CleanupUseCase`).
+- **Data Layer**: Direct process executor (`WinGetExecutor`), positional column parser (`WinGetParser`), JNA Win32 Registry scanner (`WindowsRegistryScanner`), Driver Store scanner (`WindowsDriverStoreScanner`), Windows Update Agent driver scanner (`WindowsUpdateDriverScanner`), cleanup filesystem scanner (`WindowsCleanupScanner`), and repositories with cache-first emissions.
+- **Platform Layer**: Native Windows integrations (`WindowsNativeBridge` for DWM theming, `WindowsIconLoader`, `WindowsUpdateLauncher`, `WindowsFileActions` for Explorer reveal and Recycle Bin moves).
 - **Presentation Layer**: Compose Multiplatform Desktop with Material 3 Islands theme, glowing tab underglow, and reactive ViewModel state flows.
 - **Dependency Injection**: Koin 4.2.2 (`koin-compose-viewmodel`).
 
