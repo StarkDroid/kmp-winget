@@ -70,19 +70,19 @@ def build_changelog(commits: list[str]) -> str:
 
     lines = ["## What's Changed", ""]
     if groups["features"]:
-        lines.append("### ✨ Features")
-        lines.extend(f"- ✨ {item}" for item in groups["features"])
+        lines.append("### Features")
+        lines.extend(f"- {item}" for item in groups["features"])
         lines.append("")
     if groups["improvements"]:
-        lines.append("### ⚡ Improvements")
-        lines.extend(f"- ⚡ {item}" for item in groups["improvements"])
+        lines.append("### Improvements")
+        lines.extend(f"- {item}" for item in groups["improvements"])
         lines.append("")
     if groups["fixes"]:
-        lines.append("### 🐛 Fixes")
-        lines.extend(f"- 🐛 {item}" for item in groups["fixes"])
+        lines.append("### Fixes")
+        lines.extend(f"- {item}" for item in groups["fixes"])
         lines.append("")
     if len(commits) == 0:
-        lines.append("- 🔹 Maintenance release.")
+        lines.append("- Maintenance release.")
         lines.append("")
     return "\n".join(lines).strip()
 

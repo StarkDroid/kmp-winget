@@ -224,7 +224,7 @@ jobs:
               $changelog,
               '<!-- KMPWINGET_CHANGELOG_END -->',
               '',
-              '### 📦 Installation Packages (SHA-256)',
+              '### Installation Packages (SHA-256)',
               '',
               '| Package | Format | SHA-256 Checksum |',
               '| :--- | :--- | :--- |',

@@ -1,23 +1,23 @@
 changelog:
   categories:
-    - title: "🚀 Features"
+    - title: "Features"
       labels:
         - "feature"
         - "enhancement"
         - "feat"
-    - title: "🛠️ Improvements & Refinements"
+    - title: "Improvements & Refinements"
       labels:
         - "improvement"
         - "refactor"
         - "performance"
         - "perf"
         - "ui"
-    - title: "🐛 Bug Fixes"
+    - title: "Bug Fixes"
       labels:
         - "fix"
         - "bug"
         - "bugfix"
-    - title: "🧰 Maintenance & Dependencies"
+    - title: "Maintenance & Dependencies"
       labels:
         - "dependencies"
         - "maintenance"
