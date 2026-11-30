@@ -1,0 +1,63 @@
+package com.velocity.kmpwinget.viewmodel
+
+import com.velocity.kmpwinget.domain.model.CleanupItem
+import com.velocity.kmpwinget.domain.model.CleanupMode
+import java.util.Locale
+
+data class CleanupUiState(
+    val mode: CleanupMode = CleanupMode.LEFTOVER_APPDATA,
+    val leftoverItems: List<CleanupItem> = emptyList(),
+    val emptyFolderItems: List<CleanupItem> = emptyList(),
+    val selectedIds: Set<String> = emptySet(),
+    val filterQuery: String = "",
+    val isScanning: Boolean = false,
+    val isDeleting: Boolean = false,
+    val scanStatus: String = "",
+    val selectedDriveRoot: String? = null,
+    val hasScannedLeftovers: Boolean = false,
+    val hasScannedEmptyFolders: Boolean = false,
+    val showDeleteConfirm: Boolean = false,
+    val resultMessage: String? = null,
+    val resultIsError: Boolean = false
+) {
+    private val currentItems: List<CleanupItem>
+        get() = when (mode) {
+            CleanupMode.LEFTOVER_APPDATA -> leftoverItems
+            CleanupMode.EMPTY_FOLDERS -> emptyFolderItems
+        }
+
+    val visibleItems: List<CleanupItem>
+        get() {
+            val query = filterQuery.trim().lowercase(Locale.ROOT)
+            if (query.isBlank()) return currentItems
+            return currentItems.filter { it.searchText.contains(query) }
+        }
+
+    val selectedItems: List<CleanupItem>
+        get() = currentItems.filter { it.id in selectedIds }
+
+    val selectedCount: Int
+        get() = selectedItems.size
+
+    val selectedSizeBytes: Long
+        get() = selectedItems.sumOf { it.sizeBytes }
+
+    val totalSizeBytes: Long
+        get() = currentItems.sumOf { it.sizeBytes }
+
+    val isAllVisibleSelected: Boolean
+        get() = visibleItems.isNotEmpty() && visibleItems.all { it.id in selectedIds }
+
+    val hasScannedCurrentMode: Boolean
+        get() = when (mode) {
+            CleanupMode.LEFTOVER_APPDATA -> hasScannedLeftovers
+            CleanupMode.EMPTY_FOLDERS -> hasScannedEmptyFolders
+        }
+
+    val badgeCount: Int?
+        get() = if (hasScannedLeftovers || hasScannedEmptyFolders) {
+            leftoverItems.size + emptyFolderItems.size
+        } else {
+            null
+        }
+}

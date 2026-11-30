@@ -2,7 +2,10 @@ package com.velocity.kmpwinget.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.velocity.kmpwinget.core.Formatting
 import com.velocity.kmpwinget.domain.model.BackgroundQueueState
+import com.velocity.kmpwinget.domain.model.CleanupItem
+import com.velocity.kmpwinget.domain.model.CleanupMode
 import com.velocity.kmpwinget.domain.model.DriverClass
 import com.velocity.kmpwinget.domain.model.DriverPackage
 import com.velocity.kmpwinget.domain.model.NavigationTab
@@ -15,6 +18,7 @@ import com.velocity.kmpwinget.domain.model.SourceFilterOption
 import com.velocity.kmpwinget.domain.model.TaskStatus
 import com.velocity.kmpwinget.domain.model.UpdateTask
 import com.velocity.kmpwinget.domain.usecase.BatchOperationUseCase
+import com.velocity.kmpwinget.domain.usecase.CleanupUseCase
 import com.velocity.kmpwinget.domain.usecase.GetDriversUseCase
 import com.velocity.kmpwinget.domain.usecase.GetPackageDetailsUseCase
 import com.velocity.kmpwinget.domain.usecase.GetPackagesUseCase
@@ -32,6 +36,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 class MainViewModel(
     private val getPackagesUseCase: GetPackagesUseCase,
@@ -41,7 +47,8 @@ class MainViewModel(
     private val systemToolsUseCase: SystemToolsUseCase,
     private val getDriversUseCase: GetDriversUseCase,
     private val updateDriverUseCase: UpdateDriverUseCase,
-    private val getPackageDetailsUseCase: GetPackageDetailsUseCase
+    private val getPackageDetailsUseCase: GetPackageDetailsUseCase,
+    private val cleanupUseCase: CleanupUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState())
@@ -53,6 +60,7 @@ class MainViewModel(
     private var queueWorkerJob: Job? = null
     private var telemetryJob: Job? = null
     private var detailsJob: Job? = null
+    private var cleanupJob: Job? = null
 
     // Authoritative in-memory cache of package ID to available upgrade version
     private val knownUpgradeMap = mutableMapOf<String, String>()
@@ -65,14 +73,21 @@ class MainViewModel(
     fun onIntent(intent: MainUiIntent) {
         when (intent) {
             is MainUiIntent.ChangeTab -> {
+                val previousTab = _uiState.value.activeTab
                 _uiState.update { it.copy(activeTab = intent.tab) }
                 updateDisplayedPackages()
                 updateDisplayedDrivers()
 
+                if (previousTab == NavigationTab.CLEANUP && intent.tab != NavigationTab.CLEANUP) {
+                    cancelCleanupScan(announce = false)
+                }
                 if (intent.tab == NavigationTab.SYSTEM_TOOLS) {
                     startTelemetryPolling()
                 } else {
                     telemetryJob?.cancel()
+                }
+                if (intent.tab == NavigationTab.CLEANUP) {
+                    ensureCleanupDrive()
                 }
             }
             is MainUiIntent.UpdateSearchQuery -> {
@@ -249,6 +264,96 @@ class MainViewModel(
                     )
                 }
             }
+            is MainUiIntent.ChangeCleanupMode -> {
+                cancelCleanupScan(announce = false)
+                _uiState.update { state ->
+                    state.copy(
+                        cleanup = state.cleanup.copy(
+                            mode = intent.mode,
+                            selectedIds = emptySet(),
+                            resultMessage = null,
+                            resultIsError = false
+                        )
+                    )
+                }
+            }
+            is MainUiIntent.SelectCleanupDrive -> {
+                cancelCleanupScan(announce = false)
+                _uiState.update { state ->
+                    val previousEmptyIds = state.cleanup.emptyFolderItems.map { it.id }.toSet()
+                    state.copy(
+                        cleanup = state.cleanup.copy(
+                            selectedDriveRoot = intent.root,
+                            emptyFolderItems = emptyList(),
+                            selectedIds = state.cleanup.selectedIds - previousEmptyIds,
+                            hasScannedEmptyFolders = false,
+                            resultMessage = null,
+                            resultIsError = false
+                        )
+                    )
+                }
+            }
+            is MainUiIntent.ScanCleanup -> scanCleanup()
+            is MainUiIntent.CancelCleanupScan -> cancelCleanupScan(announce = true)
+            is MainUiIntent.UpdateCleanupFilter -> {
+                _uiState.update { state ->
+                    state.copy(cleanup = state.cleanup.copy(filterQuery = intent.query))
+                }
+            }
+            is MainUiIntent.ToggleCleanupItem -> {
+                _uiState.update { state ->
+                    val selected = state.cleanup.selectedIds.toMutableSet()
+                    if (!selected.add(intent.itemId)) {
+                        selected.remove(intent.itemId)
+                    }
+                    state.copy(cleanup = state.cleanup.copy(selectedIds = selected))
+                }
+            }
+            is MainUiIntent.SelectAllCleanupItems -> {
+                _uiState.update { state ->
+                    val visibleIds = state.cleanup.visibleItems.map { it.id }.toSet()
+                    state.copy(
+                        cleanup = state.cleanup.copy(
+                            selectedIds = state.cleanup.selectedIds + visibleIds
+                        )
+                    )
+                }
+            }
+            is MainUiIntent.ClearCleanupSelection -> {
+                _uiState.update { state ->
+                    state.copy(cleanup = state.cleanup.copy(selectedIds = emptySet()))
+                }
+            }
+            is MainUiIntent.RevealCleanupItem -> {
+                revealCleanupItem(intent.item)
+            }
+            is MainUiIntent.RequestCleanupDelete -> {
+                _uiState.update { state ->
+                    if (state.cleanup.selectedCount == 0) state
+                    else state.copy(cleanup = state.cleanup.copy(showDeleteConfirm = true))
+                }
+            }
+            is MainUiIntent.ConfirmCleanupDelete -> {
+                _uiState.update { state ->
+                    state.copy(cleanup = state.cleanup.copy(showDeleteConfirm = false))
+                }
+                deleteCleanupItems()
+            }
+            is MainUiIntent.DismissCleanupDelete -> {
+                _uiState.update { state ->
+                    state.copy(cleanup = state.cleanup.copy(showDeleteConfirm = false))
+                }
+            }
+            is MainUiIntent.ClearCleanupResult -> {
+                _uiState.update { state ->
+                    state.copy(
+                        cleanup = state.cleanup.copy(
+                            resultMessage = null,
+                            resultIsError = false
+                        )
+                    )
+                }
+            }
         }
     }
 
@@ -258,6 +363,224 @@ class MainViewModel(
             while (true) {
                 refreshSystemStats()
                 delay(2000)
+            }
+        }
+    }
+
+    private fun ensureCleanupDrive() {
+        _uiState.update { state ->
+            if (!state.cleanup.selectedDriveRoot.isNullOrBlank()) return@update state
+            val drive = state.systemStats.drives.firstOrNull()?.root
+                ?: File.listRoots().firstOrNull()?.absolutePath
+                ?: "C:\\"
+            state.copy(cleanup = state.cleanup.copy(selectedDriveRoot = drive))
+        }
+    }
+
+    private fun cancelCleanupScan(announce: Boolean) {
+        val wasScanning = _uiState.value.cleanup.isScanning
+        cleanupJob?.cancel()
+        cleanupJob = null
+        if (!wasScanning) return
+
+        _uiState.update { state ->
+            state.copy(
+                cleanup = state.cleanup.copy(
+                    isScanning = false,
+                    scanStatus = if (announce) "Scan cancelled." else "Scan stopped.",
+                    resultMessage = if (announce) "Cleanup scan cancelled." else state.cleanup.resultMessage,
+                    resultIsError = false
+                )
+            )
+        }
+    }
+
+    private fun scanCleanup() {
+        val current = _uiState.value.cleanup
+        if (current.isScanning || current.isDeleting) return
+
+        ensureCleanupDrive()
+        val mode = current.mode
+        val drive = _uiState.value.cleanup.selectedDriveRoot ?: "C:\\"
+
+        if (mode == CleanupMode.LEFTOVER_APPDATA && _uiState.value.allPackages.isEmpty()) {
+            _uiState.update { state ->
+                state.copy(
+                    cleanup = state.cleanup.copy(
+                        resultMessage = "Installed applications are still loading. Wait a moment, then scan again.",
+                        resultIsError = false
+                    )
+                )
+            }
+            return
+        }
+
+        cleanupJob?.cancel()
+        _uiState.update { state ->
+            state.copy(
+                cleanup = state.cleanup.copy(
+                    isScanning = true,
+                    scanStatus = when (mode) {
+                        CleanupMode.LEFTOVER_APPDATA -> "Looking for leftover app data..."
+                        CleanupMode.EMPTY_FOLDERS -> "Searching $drive for empty folder chains..."
+                    },
+                    selectedIds = emptySet(),
+                    resultMessage = null,
+                    resultIsError = false
+                )
+            )
+        }
+
+        cleanupJob = viewModelScope.launch {
+            try {
+                val items = when (mode) {
+                    CleanupMode.LEFTOVER_APPDATA -> cleanupUseCase.findLeftoverAppData(
+                        packages = _uiState.value.allPackages,
+                        driverProviders = _uiState.value.drivers.mapNotNull { driver ->
+                            driver.providerName.takeIf { it.isNotBlank() }
+                        },
+                        onProgress = ::updateCleanupStatus
+                    )
+                    CleanupMode.EMPTY_FOLDERS -> cleanupUseCase.findEmptyFolderChains(
+                        driveRoot = drive,
+                        onProgress = ::updateCleanupStatus
+                    )
+                }
+
+                _uiState.update { state ->
+                    if (state.cleanup.mode != mode) return@update state
+                    val updated = when (mode) {
+                        CleanupMode.LEFTOVER_APPDATA -> state.cleanup.copy(
+                            leftoverItems = items,
+                            hasScannedLeftovers = true
+                        )
+                        CleanupMode.EMPTY_FOLDERS -> state.cleanup.copy(
+                            emptyFolderItems = items,
+                            hasScannedEmptyFolders = true
+                        )
+                    }
+                    state.copy(
+                        cleanup = updated.copy(
+                            isScanning = false,
+                            scanStatus = if (items.isEmpty()) {
+                                "No cleanup candidates found."
+                            } else {
+                                "Found ${items.size} cleanup candidate${if (items.size == 1) "" else "s"}."
+                            }
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                _uiState.update { state ->
+                    state.copy(cleanup = state.cleanup.copy(isScanning = false))
+                }
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { state ->
+                    state.copy(
+                        cleanup = state.cleanup.copy(
+                            isScanning = false,
+                            resultMessage = "Cleanup scan failed: ${e.message ?: "Unknown error"}",
+                            resultIsError = true
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun updateCleanupStatus(status: String) {
+        _uiState.update { state ->
+            if (state.cleanup.isScanning) {
+                state.copy(cleanup = state.cleanup.copy(scanStatus = status))
+            } else {
+                state
+            }
+        }
+    }
+
+    private fun deleteCleanupItems() {
+        val selected = _uiState.value.cleanup.selectedItems
+        if (selected.isEmpty()) return
+
+        _uiState.update { state ->
+            state.copy(
+                cleanup = state.cleanup.copy(
+                    isDeleting = true,
+                    resultMessage = null,
+                    resultIsError = false
+                )
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                val report = cleanupUseCase.deleteItems(selected) { status ->
+                    _uiState.update { state ->
+                        if (state.cleanup.isDeleting) {
+                            state.copy(cleanup = state.cleanup.copy(scanStatus = status))
+                        } else {
+                            state
+                        }
+                    }
+                }
+
+                _uiState.update { state ->
+                    val deletedIds = report.deleted.map { it.id }.toSet()
+                    val message = buildString {
+                        append("Moved ${report.deleted.size} of ${selected.size} item(s) to the Recycle Bin")
+                        if (report.reclaimedBytes > 0L) {
+                            append(" and reclaimed ${Formatting.bytes(report.reclaimedBytes)}")
+                        }
+                        if (report.failed.isNotEmpty()) {
+                            append(". ${report.failed.size} item(s) could not be moved.")
+                        } else {
+                            append(".")
+                        }
+                    }
+
+                    state.copy(
+                        cleanup = state.cleanup.copy(
+                            leftoverItems = state.cleanup.leftoverItems.filterNot { it.id in deletedIds },
+                            emptyFolderItems = state.cleanup.emptyFolderItems.filterNot { it.id in deletedIds },
+                            selectedIds = state.cleanup.selectedIds - deletedIds,
+                            isDeleting = false,
+                            scanStatus = "Cleanup complete.",
+                            resultMessage = message,
+                            resultIsError = report.failed.isNotEmpty()
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { state ->
+                    state.copy(
+                        cleanup = state.cleanup.copy(
+                            isDeleting = false,
+                            resultMessage = "Cleanup failed: ${e.message ?: "Unknown error"}",
+                            resultIsError = true
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun revealCleanupItem(item: CleanupItem) {
+        viewModelScope.launch {
+            val opened = withContext(Dispatchers.IO) {
+                cleanupUseCase.revealInExplorer(item)
+            }
+            if (!opened) {
+                _uiState.update { state ->
+                    state.copy(
+                        cleanup = state.cleanup.copy(
+                            resultMessage = "Could not open ${item.path}.",
+                            resultIsError = true
+                        )
+                    )
+                }
             }
         }
     }
@@ -445,7 +768,7 @@ class MainViewModel(
             val sourceList = when (state.activeTab) {
                 NavigationTab.ALL_PACKAGES -> state.allPackages
                 NavigationTab.UPGRADES_AVAILABLE -> state.upgradablePackages
-                NavigationTab.SYSTEM_TOOLS, NavigationTab.DRIVERS -> emptyList()
+                NavigationTab.SYSTEM_TOOLS, NavigationTab.DRIVERS, NavigationTab.CLEANUP -> emptyList()
             }
 
             val query = state.searchQuery.trim().lowercase()

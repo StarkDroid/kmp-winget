@@ -97,6 +97,17 @@ fun MainScreen(
             )
         }
 
+        // Cleanup Recycle Bin Confirmation Dialog
+        if (uiState.cleanup.showDeleteConfirm && uiState.cleanup.selectedCount > 0) {
+            ConfirmCleanupDialog(
+                itemCount = uiState.cleanup.selectedCount,
+                totalBytes = uiState.cleanup.selectedSizeBytes,
+                isDarkMode = isDarkMode,
+                onConfirm = { viewModel.onIntent(MainUiIntent.ConfirmCleanupDelete) },
+                onDismiss = { viewModel.onIntent(MainUiIntent.DismissCleanupDelete) }
+            )
+        }
+
         // Main Background Canvas
         Box(
             modifier = Modifier
@@ -122,6 +133,7 @@ fun MainScreen(
                     totalInstalled = uiState.totalInstalledCount,
                     updatesAvailable = uiState.updatesCount,
                     totalDrivers = uiState.totalDriversCount,
+                    cleanupCandidates = uiState.cleanup.badgeCount,
                     query = uiState.searchQuery,
                     onQueryChange = { viewModel.onIntent(MainUiIntent.UpdateSearchQuery(it)) },
                     sourceFilter = uiState.sourceFilter,
@@ -167,6 +179,24 @@ fun MainScreen(
                                 onRefresh = { viewModel.onIntent(MainUiIntent.Refresh(force = true)) },
                                 onUpdateDriver = { viewModel.onIntent(MainUiIntent.RequestDriverUpdate(it)) },
                                 onDeleteDriver = { viewModel.onIntent(MainUiIntent.RequestDriverDelete(it)) }
+                            )
+                        }
+                        NavigationTab.CLEANUP -> {
+                            CleanupIsland(
+                                state = uiState.cleanup,
+                                drives = uiState.systemStats.drives,
+                                isDarkMode = isDarkMode,
+                                onModeChange = { viewModel.onIntent(MainUiIntent.ChangeCleanupMode(it)) },
+                                onDriveChange = { viewModel.onIntent(MainUiIntent.SelectCleanupDrive(it)) },
+                                onScan = { viewModel.onIntent(MainUiIntent.ScanCleanup) },
+                                onCancelScan = { viewModel.onIntent(MainUiIntent.CancelCleanupScan) },
+                                onFilterChange = { viewModel.onIntent(MainUiIntent.UpdateCleanupFilter(it)) },
+                                onToggleItem = { viewModel.onIntent(MainUiIntent.ToggleCleanupItem(it)) },
+                                onSelectAll = { viewModel.onIntent(MainUiIntent.SelectAllCleanupItems) },
+                                onClearSelection = { viewModel.onIntent(MainUiIntent.ClearCleanupSelection) },
+                                onRevealItem = { viewModel.onIntent(MainUiIntent.RevealCleanupItem(it)) },
+                                onRequestDelete = { viewModel.onIntent(MainUiIntent.RequestCleanupDelete) },
+                                onDismissResult = { viewModel.onIntent(MainUiIntent.ClearCleanupResult) }
                             )
                         }
                         NavigationTab.ALL_PACKAGES, NavigationTab.UPGRADES_AVAILABLE -> {

@@ -44,6 +44,7 @@ fun NavControlsIsland(
     totalInstalled: Int,
     updatesAvailable: Int,
     totalDrivers: Int = 0,
+    cleanupCandidates: Int? = null,
     query: String,
     onQueryChange: (String) -> Unit,
     sourceFilter: SourceFilterOption,
@@ -96,7 +97,7 @@ fun NavControlsIsland(
         ) {
             GlowingNavTabItem(
                 modifier = Modifier.weight(1f),
-                title = "All Installed Apps",
+                title = "All Apps",
                 count = totalInstalled,
                 icon = Icons.TwoTone.Apps,
                 isSelected = activeTab == NavigationTab.ALL_PACKAGES,
@@ -106,7 +107,7 @@ fun NavControlsIsland(
 
             GlowingNavTabItem(
                 modifier = Modifier.weight(1f),
-                title = "Updates Available",
+                title = "Updates",
                 count = updatesAvailable,
                 icon = Icons.TwoTone.SystemUpdateAlt,
                 isSelected = activeTab == NavigationTab.UPGRADES_AVAILABLE,
@@ -117,7 +118,7 @@ fun NavControlsIsland(
 
             GlowingNavTabItem(
                 modifier = Modifier.weight(1f),
-                title = "Device Drivers",
+                title = "Drivers",
                 count = totalDrivers,
                 icon = Icons.TwoTone.Memory,
                 isSelected = activeTab == NavigationTab.DRIVERS,
@@ -127,7 +128,17 @@ fun NavControlsIsland(
 
             GlowingNavTabItem(
                 modifier = Modifier.weight(1f),
-                title = "System & Maintenance",
+                title = "Cleanup",
+                count = cleanupCandidates,
+                icon = Icons.TwoTone.CleaningServices,
+                isSelected = activeTab == NavigationTab.CLEANUP,
+                isDarkMode = isDarkMode,
+                onClick = { onTabSelected(NavigationTab.CLEANUP) }
+            )
+
+            GlowingNavTabItem(
+                modifier = Modifier.weight(1f),
+                title = "System",
                 count = null,
                 icon = Icons.TwoTone.Build,
                 isSelected = activeTab == NavigationTab.SYSTEM_TOOLS,
@@ -137,7 +148,7 @@ fun NavControlsIsland(
         }
 
         // Row 2: Search Box & Controls Bar (Only for Package Lists)
-        if (activeTab != NavigationTab.SYSTEM_TOOLS && activeTab != NavigationTab.DRIVERS) {
+        if (activeTab == NavigationTab.ALL_PACKAGES || activeTab == NavigationTab.UPGRADES_AVAILABLE) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

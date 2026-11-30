@@ -4,6 +4,7 @@ enum class NavigationTab(val title: String) {
     ALL_PACKAGES("All Apps"),
     UPGRADES_AVAILABLE("Updates Available"),
     DRIVERS("Device Drivers"),
+    CLEANUP("Cleanup"),
     SYSTEM_TOOLS("System & Maintenance")
 }
 

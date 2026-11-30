@@ -1,12 +1,15 @@
 package com.velocity.kmpwinget.di
 
+import com.velocity.kmpwinget.data.repository.CleanupRepositoryImpl
 import com.velocity.kmpwinget.data.repository.DriverRepositoryImpl
 import com.velocity.kmpwinget.data.repository.PackageRepositoryImpl
 import com.velocity.kmpwinget.data.repository.SystemRepositoryImpl
+import com.velocity.kmpwinget.domain.repository.ICleanupRepository
 import com.velocity.kmpwinget.domain.repository.IDriverRepository
 import com.velocity.kmpwinget.domain.repository.IPackageRepository
 import com.velocity.kmpwinget.domain.repository.ISystemRepository
 import com.velocity.kmpwinget.domain.usecase.BatchOperationUseCase
+import com.velocity.kmpwinget.domain.usecase.CleanupUseCase
 import com.velocity.kmpwinget.domain.usecase.GetDriversUseCase
 import com.velocity.kmpwinget.domain.usecase.GetPackageDetailsUseCase
 import com.velocity.kmpwinget.domain.usecase.GetPackagesUseCase
@@ -23,6 +26,7 @@ val appModule = module {
     single<IPackageRepository> { PackageRepositoryImpl() }
     single<ISystemRepository> { SystemRepositoryImpl() }
     single<IDriverRepository> { DriverRepositoryImpl() }
+    single<ICleanupRepository> { CleanupRepositoryImpl() }
 
     // UseCases
     single { GetPackagesUseCase(get()) }
@@ -33,6 +37,7 @@ val appModule = module {
     single { GetDriversUseCase(get()) }
     single { UpdateDriverUseCase(get()) }
     single { GetPackageDetailsUseCase(get()) }
+    single { CleanupUseCase(get()) }
 
     // ViewModel
     viewModel {
@@ -44,7 +49,8 @@ val appModule = module {
             systemToolsUseCase = get(),
             getDriversUseCase = get(),
             updateDriverUseCase = get(),
-            getPackageDetailsUseCase = get()
+            getPackageDetailsUseCase = get(),
+            cleanupUseCase = get()
         )
     }
 }

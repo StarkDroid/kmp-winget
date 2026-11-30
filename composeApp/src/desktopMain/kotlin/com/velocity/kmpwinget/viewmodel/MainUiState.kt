@@ -35,7 +35,8 @@ data class MainUiState(
     val isScanningDrivers: Boolean = false,
     val inspectingPackage: Package? = null,
     val packageDetails: PackageDetails? = null,
-    val isLoadingDetails: Boolean = false
+    val isLoadingDetails: Boolean = false,
+    val cleanup: CleanupUiState = CleanupUiState()
 ) {
     val totalInstalledCount: Int
         get() = allPackages.size

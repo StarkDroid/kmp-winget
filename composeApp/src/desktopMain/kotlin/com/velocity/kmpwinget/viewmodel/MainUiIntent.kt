@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.viewmodel
 
+import com.velocity.kmpwinget.domain.model.CleanupItem
+import com.velocity.kmpwinget.domain.model.CleanupMode
 import com.velocity.kmpwinget.domain.model.DriverClass
 import com.velocity.kmpwinget.domain.model.DriverPackage
 import com.velocity.kmpwinget.domain.model.NavigationTab
@@ -39,4 +41,18 @@ sealed interface MainUiIntent {
     data class FilterDriversByClass(val driverClass: DriverClass?) : MainUiIntent
     data class InspectPackage(val pkg: Package) : MainUiIntent
     data object DismissPackageDetails : MainUiIntent
+
+    data class ChangeCleanupMode(val mode: CleanupMode) : MainUiIntent
+    data class SelectCleanupDrive(val root: String) : MainUiIntent
+    data object ScanCleanup : MainUiIntent
+    data object CancelCleanupScan : MainUiIntent
+    data class UpdateCleanupFilter(val query: String) : MainUiIntent
+    data class ToggleCleanupItem(val itemId: String) : MainUiIntent
+    data object SelectAllCleanupItems : MainUiIntent
+    data object ClearCleanupSelection : MainUiIntent
+    data class RevealCleanupItem(val item: CleanupItem) : MainUiIntent
+    data object RequestCleanupDelete : MainUiIntent
+    data object ConfirmCleanupDelete : MainUiIntent
+    data object DismissCleanupDelete : MainUiIntent
+    data object ClearCleanupResult : MainUiIntent
 }
