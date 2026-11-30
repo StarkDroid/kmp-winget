@@ -66,7 +66,7 @@ WinGet is an application package manager and does not publish a driver catalog. 
 
 - Installed drivers are enumerated from the Windows Driver Store with `pnputil /enum-drivers`.
 - Available driver updates are searched through the **Windows Update Agent** (`Microsoft.Update.Session`, `Type='Driver'`).
-- **Scan / Update** performs a fresh WUA check for that driver inside the app. If a newer package exists, it is downloaded and installed through WUA in the app; otherwise the app reports that the driver is already current.
+- **Scan / Update** performs a fresh WUA check for that driver inside the app. If a newer package exists, the row updates to show **Update Driver**; clicking that action downloads and installs the package through WUA without leaving the app. If no update exists, the app reports that the driver is already current.
 - Installation requires administrator rights and shows the standard Windows UAC prompt. The app never opens Windows Update settings and reports the WUA install result (including reboot requirements) in its own result dialog.
 
 ---

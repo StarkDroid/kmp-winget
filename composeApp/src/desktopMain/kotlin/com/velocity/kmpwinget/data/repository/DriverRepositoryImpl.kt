@@ -82,7 +82,9 @@ class DriverRepositoryImpl : IDriverRepository {
             )
         )
 
-        val update = if (driver.hasUpdate && !driver.availableUpdateId.isNullOrBlank()) {
+        val update = if (driver.hasUpdate && !driver.availableUpdateId.isNullOrBlank() &&
+            driver.availableUpdateRevision != null
+        ) {
             // The update was already resolved from the Windows Update Agent, so we
             // can go straight to download and install using its stable identity.
             WindowsUpdateDriver(
@@ -116,6 +118,19 @@ class DriverRepositoryImpl : IDriverRepository {
                     message = "No driver update available for ${driver.displayName}.",
                     details = "Windows Update reports that the installed version " +
                         "${driver.driverVersion.ifBlank { "of this driver" }} is current."
+                )
+            )
+            return@flow
+        }
+
+        if (!driver.hasUpdate) {
+            // "Scan / Update" performs a check only. Installation requires a
+            // second, explicit click on the now-visible "Update Driver" action.
+            emit(
+                OperationResult.Success(
+                    message = "Driver update found for ${driver.displayName}.",
+                    details = "Windows Update offers version ${update.version ?: "newer"}. " +
+                        "The driver list will refresh so you can install it with Update Driver."
                 )
             )
             return@flow
