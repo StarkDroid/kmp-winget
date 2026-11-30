@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
-version = "2.3.0"
+version = "2.2.0"
 
 val cargoHome = System.getenv("CARGO_HOME")?.let(::File)
     ?: File(System.getProperty("user.home"), ".cargo")
