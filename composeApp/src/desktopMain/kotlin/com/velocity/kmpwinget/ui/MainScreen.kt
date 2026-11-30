@@ -196,6 +196,7 @@ fun MainScreen(
                                 onSelectAll = { viewModel.onIntent(MainUiIntent.SelectAllCleanupItems) },
                                 onSelectSafe = { viewModel.onIntent(MainUiIntent.SelectSafeCleanupItems) },
                                 onClearSelection = { viewModel.onIntent(MainUiIntent.ClearCleanupSelection) },
+                                onSafetyFilterChange = { viewModel.onIntent(MainUiIntent.FilterCleanupBySafety(it)) },
                                 onRevealItem = { viewModel.onIntent(MainUiIntent.RevealCleanupItem(it)) },
                                 onRequestDelete = { viewModel.onIntent(MainUiIntent.RequestCleanupDelete) },
                                 onDismissResult = { viewModel.onIntent(MainUiIntent.ClearCleanupResult) }

@@ -273,6 +273,7 @@ class MainViewModel(
                         cleanup = state.cleanup.copy(
                             mode = intent.mode,
                             selectedIds = emptySet(),
+                            safetyFilter = null,
                             resultMessage = null,
                             resultIsError = false
                         )
@@ -288,6 +289,7 @@ class MainViewModel(
                             selectedDriveRoot = intent.root,
                             emptyFolderItems = emptyList(),
                             selectedIds = state.cleanup.selectedIds - previousEmptyIds,
+                            safetyFilter = null,
                             hasScannedEmptyFolders = false,
                             resultMessage = null,
                             resultIsError = false
@@ -300,6 +302,12 @@ class MainViewModel(
             is MainUiIntent.UpdateCleanupFilter -> {
                 _uiState.update { state ->
                     state.copy(cleanup = state.cleanup.copy(filterQuery = intent.query))
+                }
+            }
+            is MainUiIntent.FilterCleanupBySafety -> {
+                _uiState.update { state ->
+                    val next = if (state.cleanup.safetyFilter == intent.safety) null else intent.safety
+                    state.copy(cleanup = state.cleanup.copy(safetyFilter = next))
                 }
             }
             is MainUiIntent.ToggleCleanupItem -> {

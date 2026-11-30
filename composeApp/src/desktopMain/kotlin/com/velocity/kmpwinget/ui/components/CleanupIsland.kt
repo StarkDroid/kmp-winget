@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velocity.kmpwinget.domain.model.CleanupMode
+import com.velocity.kmpwinget.domain.model.CleanupSafety
 import com.velocity.kmpwinget.domain.model.DriveInfo
 import com.velocity.kmpwinget.theme.AppColors
 import com.velocity.kmpwinget.theme.DeleteUnderglowButton
@@ -68,6 +69,7 @@ fun CleanupIsland(
     onSelectAll: () -> Unit,
     onSelectSafe: () -> Unit,
     onClearSelection: () -> Unit,
+    onSafetyFilterChange: (com.velocity.kmpwinget.domain.model.CleanupSafety?) -> Unit,
     onRevealItem: (com.velocity.kmpwinget.domain.model.CleanupItem) -> Unit,
     onRequestDelete: () -> Unit,
     onDismissResult: () -> Unit
@@ -90,7 +92,8 @@ fun CleanupIsland(
                 onScan = onScan,
                 onCancelScan = onCancelScan,
                 onFilterChange = onFilterChange,
-                onSelectSafe = onSelectSafe
+                onSelectSafe = onSelectSafe,
+                onSafetyFilterChange = onSafetyFilterChange
             )
 
             if (state.resultMessage != null) {
@@ -172,6 +175,7 @@ fun CleanupIsland(
                     state.hasScannedCurrentMode -> CleanupEmptyResultState(
                         mode = state.mode,
                         filterQuery = state.filterQuery,
+                        safetyFilter = state.safetyFilter,
                         hasItems = when (state.mode) {
                             CleanupMode.LEFTOVER_APPDATA -> state.leftoverItems.isNotEmpty()
                             CleanupMode.EMPTY_FOLDERS -> state.emptyFolderItems.isNotEmpty()
@@ -210,7 +214,8 @@ private fun CleanupToolbar(
     onScan: () -> Unit,
     onCancelScan: () -> Unit,
     onFilterChange: (String) -> Unit,
-    onSelectSafe: () -> Unit
+    onSelectSafe: () -> Unit,
+    onSafetyFilterChange: (com.velocity.kmpwinget.domain.model.CleanupSafety?) -> Unit
 ) {
     val busy = state.isScanning || state.isDeleting
 
@@ -343,7 +348,10 @@ private fun CleanupToolbar(
                 safeCount = state.safeCount,
                 recentlyUsedCount = state.recentlyUsedCount,
                 inUseCount = state.inUseCount,
+                totalCount = state.currentItemCount,
+                selectedSafety = state.safetyFilter,
                 isDarkMode = isDarkMode,
+                onSafetyFilterChange = onSafetyFilterChange,
                 onSelectSafe = onSelectSafe
             )
         }
@@ -355,7 +363,10 @@ private fun CleanupSafetySummary(
     safeCount: Int,
     recentlyUsedCount: Int,
     inUseCount: Int,
+    totalCount: Int,
+    selectedSafety: CleanupSafety?,
     isDarkMode: Boolean,
+    onSafetyFilterChange: (CleanupSafety?) -> Unit,
     onSelectSafe: () -> Unit
 ) {
     Row(
@@ -364,25 +375,39 @@ private fun CleanupSafetySummary(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         SafetyCountPill(
+            label = "All",
+            count = totalCount,
+            background = if (isDarkMode) Color(0x22FFFFFF) else Color(0x0F000000),
+            foreground = if (isDarkMode) Color(0xFFE5E7EB) else Color(0xFF374151),
+            selected = selectedSafety == null,
+            onClick = { onSafetyFilterChange(null) }
+        )
+        SafetyCountPill(
             label = "Safe to Remove",
             count = safeCount,
             background = if (isDarkMode) Color(0xFF064E3B) else Color(0xFFD1FAE5),
-            foreground = if (isDarkMode) Color(0xFF6EE7B7) else Color(0xFF059669)
+            foreground = if (isDarkMode) Color(0xFF6EE7B7) else Color(0xFF059669),
+            selected = selectedSafety == CleanupSafety.SAFE,
+            onClick = { onSafetyFilterChange(CleanupSafety.SAFE) }
         )
-        if (recentlyUsedCount > 0) {
+        if (recentlyUsedCount > 0 || selectedSafety == CleanupSafety.RECENTLY_USED) {
             SafetyCountPill(
                 label = "Recently Used",
                 count = recentlyUsedCount,
                 background = if (isDarkMode) Color(0xFF78350F) else Color(0xFFFEF3C7),
-                foreground = if (isDarkMode) Color(0xFFFCD34D) else Color(0xFFB45309)
+                foreground = if (isDarkMode) Color(0xFFFCD34D) else Color(0xFFB45309),
+                selected = selectedSafety == CleanupSafety.RECENTLY_USED,
+                onClick = { onSafetyFilterChange(CleanupSafety.RECENTLY_USED) }
             )
         }
-        if (inUseCount > 0) {
+        if (inUseCount > 0 || selectedSafety == CleanupSafety.IN_USE) {
             SafetyCountPill(
                 label = "In Use",
                 count = inUseCount,
                 background = if (isDarkMode) AppColors.dangerBadgeBgDark else AppColors.dangerBadgeBgLight,
-                foreground = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
+                foreground = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight,
+                selected = selectedSafety == CleanupSafety.IN_USE,
+                onClick = { onSafetyFilterChange(CleanupSafety.IN_USE) }
             )
         }
 
@@ -412,20 +437,29 @@ private fun SafetyCountPill(
     label: String,
     count: Int,
     background: Color,
-    foreground: Color
+    foreground: Color,
+    selected: Boolean,
+    onClick: () -> Unit
 ) {
+    val shape = RoundedCornerShape(6.dp)
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(background)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .clip(shape)
+            .background(if (selected) foreground.copy(alpha = 0.20f) else background)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) foreground else Color.Transparent,
+                shape = shape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 color = foreground
             )
         )
@@ -913,6 +947,7 @@ private fun CleanupLoadingState(
 private fun CleanupEmptyResultState(
     mode: CleanupMode,
     filterQuery: String,
+    safetyFilter: CleanupSafety?,
     hasItems: Boolean,
     isDarkMode: Boolean
 ) {
@@ -935,6 +970,7 @@ private fun CleanupEmptyResultState(
 
             Text(
                 text = when {
+                    safetyFilter != null -> "No items tagged ${safetyFilter.label}"
                     hasItems && filterQuery.isNotBlank() -> "No matches for your filter"
                     mode == CleanupMode.LEFTOVER_APPDATA -> "Nothing left behind"
                     else -> "No empty folder chains found"
@@ -950,6 +986,8 @@ private fun CleanupEmptyResultState(
 
             Text(
                 text = when {
+                    safetyFilter != null ->
+                        "Choose another safety category or select All to see the remaining items."
                     hasItems && filterQuery.isNotBlank() -> "Try a different search term or clear the filter."
                     mode == CleanupMode.LEFTOVER_APPDATA ->
                         "Every detected app-data folder matches an installed application or driver."

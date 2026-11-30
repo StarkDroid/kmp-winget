@@ -2,6 +2,7 @@ package com.velocity.kmpwinget.viewmodel
 
 import com.velocity.kmpwinget.domain.model.CleanupItem
 import com.velocity.kmpwinget.domain.model.CleanupMode
+import com.velocity.kmpwinget.domain.model.CleanupSafety
 import com.velocity.kmpwinget.domain.model.DriverClass
 import com.velocity.kmpwinget.domain.model.DriverPackage
 import com.velocity.kmpwinget.domain.model.NavigationTab
@@ -47,6 +48,7 @@ sealed interface MainUiIntent {
     data object ScanCleanup : MainUiIntent
     data object CancelCleanupScan : MainUiIntent
     data class UpdateCleanupFilter(val query: String) : MainUiIntent
+    data class FilterCleanupBySafety(val safety: CleanupSafety?) : MainUiIntent
     data class ToggleCleanupItem(val itemId: String) : MainUiIntent
     data object SelectAllCleanupItems : MainUiIntent
     data object SelectSafeCleanupItems : MainUiIntent

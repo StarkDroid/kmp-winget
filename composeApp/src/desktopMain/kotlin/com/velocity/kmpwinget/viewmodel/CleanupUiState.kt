@@ -11,6 +11,7 @@ data class CleanupUiState(
     val emptyFolderItems: List<CleanupItem> = emptyList(),
     val selectedIds: Set<String> = emptySet(),
     val filterQuery: String = "",
+    val safetyFilter: CleanupSafety? = null,
     val isScanning: Boolean = false,
     val isDeleting: Boolean = false,
     val scanStatus: String = "",
@@ -30,9 +31,14 @@ data class CleanupUiState(
 
     val visibleItems: List<CleanupItem>
         get() {
+            val tagFiltered = if (safetyFilter == null) {
+                currentItems
+            } else {
+                currentItems.filter { it.safety == safetyFilter }
+            }
             val query = filterQuery.trim().lowercase(Locale.ROOT)
-            if (query.isBlank()) return currentItems
-            return currentItems.filter { it.searchText.contains(query) }
+            if (query.isBlank()) return tagFiltered
+            return tagFiltered.filter { it.searchText.contains(query) }
         }
 
     val selectedItems: List<CleanupItem>
