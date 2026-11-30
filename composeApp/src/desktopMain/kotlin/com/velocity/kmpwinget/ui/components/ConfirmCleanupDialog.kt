@@ -33,6 +33,7 @@ import com.velocity.kmpwinget.theme.subtleIslandControl
 fun ConfirmCleanupDialog(
     itemCount: Int,
     totalBytes: Long,
+    unsafeCount: Int,
     isDarkMode: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
@@ -140,6 +141,41 @@ fun ConfirmCleanupDialog(
                 }
 
                 Spacer(Modifier.height(14.dp))
+
+                if (unsafeCount > 0) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isDarkMode) Color(0xFF3B2A0A) else Color(0xFFFEF3C7))
+                            .border(
+                                1.dp,
+                                if (isDarkMode) Color(0x66FCD34D) else Color(0x33B45309),
+                                RoundedCornerShape(10.dp)
+                            )
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.TwoTone.Warning,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = if (isDarkMode) Color(0xFFFCD34D) else Color(0xFFB45309)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "$unsafeCount selected item(s) were recently used or are currently in use. " +
+                                "Review them before continuing.",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                color = if (isDarkMode) Color(0xFFFCD34D) else Color(0xFF92400E)
+                            )
+                        )
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                }
 
                 Text(
                     text = "The selected folders and files will be moved to the Recycle Bin. " +

@@ -142,6 +142,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 ### 6. Cleanup Safety Rules
 - **Never Delete Permanently**: Cleanup actions must move items to the Recycle Bin via `WindowsFileActions.moveToTrash`. Do not bypass this with `File.deleteRecursively()`.
 - **Opt-In Only**: Leftover detection is heuristic (the package model has no install-location field), so every item must be explicitly selected and confirmed before deletion.
+- **Safety Scoring**: Tag candidates as `SAFE`, `RECENTLY_USED`, or `IN_USE`. Combine running-process command paths with the newest modification timestamp inside the item; never use last-access time (Windows often disables it and traversal can update it). Use per-category thresholds (7 days for temp, 30 days for empty folders, 90 days for app data).
 - **Path Guards**: Skip reparse points, symbolic links, system directories, and known package caches. Refuse any path containing protected segments (`Windows`, `System32`, `WinSxS`, `DriverStore`, `$Recycle.Bin`, etc.).
-- **Scan Robustness**: Run scans on `Dispatchers.IO`, check `coroutineContext.ensureActive()` so scans can be cancelled, report throttled progress, and cap traversal depth/visited entries to avoid stack overflows and multi-minute hangs.
+- **Scan Robustness**: Run scans on `Dispatchers.IO`, check `coroutineContext.ensureActive()` so scans can be cancelled, report throttled progress with a percentage, and cap traversal depth/visited entries to avoid stack overflows and multi-minute hangs.
 - **Mode Isolation**: `CleanupMode.LEFTOVER_APPDATA` scans app-data roots against installed app/driver tokens; `CleanupMode.EMPTY_FOLDERS` walks only the selected drive and never descends into protected system trees.

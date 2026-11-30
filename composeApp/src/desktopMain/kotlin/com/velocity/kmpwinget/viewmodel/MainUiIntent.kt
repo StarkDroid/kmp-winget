@@ -49,6 +49,7 @@ sealed interface MainUiIntent {
     data class UpdateCleanupFilter(val query: String) : MainUiIntent
     data class ToggleCleanupItem(val itemId: String) : MainUiIntent
     data object SelectAllCleanupItems : MainUiIntent
+    data object SelectSafeCleanupItems : MainUiIntent
     data object ClearCleanupSelection : MainUiIntent
     data class RevealCleanupItem(val item: CleanupItem) : MainUiIntent
     data object RequestCleanupDelete : MainUiIntent

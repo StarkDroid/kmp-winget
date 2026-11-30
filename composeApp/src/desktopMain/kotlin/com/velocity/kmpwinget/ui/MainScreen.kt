@@ -102,6 +102,7 @@ fun MainScreen(
             ConfirmCleanupDialog(
                 itemCount = uiState.cleanup.selectedCount,
                 totalBytes = uiState.cleanup.selectedSizeBytes,
+                unsafeCount = uiState.cleanup.selectedUnsafeCount,
                 isDarkMode = isDarkMode,
                 onConfirm = { viewModel.onIntent(MainUiIntent.ConfirmCleanupDelete) },
                 onDismiss = { viewModel.onIntent(MainUiIntent.DismissCleanupDelete) }
@@ -193,6 +194,7 @@ fun MainScreen(
                                 onFilterChange = { viewModel.onIntent(MainUiIntent.UpdateCleanupFilter(it)) },
                                 onToggleItem = { viewModel.onIntent(MainUiIntent.ToggleCleanupItem(it)) },
                                 onSelectAll = { viewModel.onIntent(MainUiIntent.SelectAllCleanupItems) },
+                                onSelectSafe = { viewModel.onIntent(MainUiIntent.SelectSafeCleanupItems) },
                                 onClearSelection = { viewModel.onIntent(MainUiIntent.ClearCleanupSelection) },
                                 onRevealItem = { viewModel.onIntent(MainUiIntent.RevealCleanupItem(it)) },
                                 onRequestDelete = { viewModel.onIntent(MainUiIntent.RequestCleanupDelete) },

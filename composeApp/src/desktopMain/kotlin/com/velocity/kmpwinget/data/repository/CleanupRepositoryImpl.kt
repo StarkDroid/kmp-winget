@@ -4,6 +4,7 @@ import com.velocity.kmpwinget.data.datasource.WindowsCleanupScanner
 import com.velocity.kmpwinget.domain.model.CleanupDeleteReport
 import com.velocity.kmpwinget.domain.model.CleanupFailure
 import com.velocity.kmpwinget.domain.model.CleanupItem
+import com.velocity.kmpwinget.domain.model.CleanupScanProgress
 import com.velocity.kmpwinget.domain.repository.ICleanupRepository
 import com.velocity.kmpwinget.platform.WindowsFileActions
 import kotlinx.coroutines.Dispatchers
@@ -15,14 +16,14 @@ class CleanupRepositoryImpl : ICleanupRepository {
 
     override suspend fun scanLeftoverAppData(
         activeAppNames: List<String>,
-        onProgress: (String) -> Unit
+        onProgress: (CleanupScanProgress) -> Unit
     ): List<CleanupItem> = withContext(Dispatchers.IO) {
         WindowsCleanupScanner.scanLeftoverAppData(activeAppNames, onProgress)
     }
 
     override suspend fun scanEmptyFolderChains(
         driveRoot: String,
-        onProgress: (String) -> Unit
+        onProgress: (CleanupScanProgress) -> Unit
     ): List<CleanupItem> = withContext(Dispatchers.IO) {
         WindowsCleanupScanner.scanEmptyFolderChains(driveRoot, onProgress)
     }

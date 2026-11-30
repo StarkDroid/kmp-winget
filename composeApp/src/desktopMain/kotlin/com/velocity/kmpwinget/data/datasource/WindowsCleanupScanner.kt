@@ -3,6 +3,8 @@ package com.velocity.kmpwinget.data.datasource
 import com.sun.jna.platform.win32.Kernel32
 import com.velocity.kmpwinget.domain.model.CleanupCategory
 import com.velocity.kmpwinget.domain.model.CleanupItem
+import com.velocity.kmpwinget.domain.model.CleanupSafety
+import com.velocity.kmpwinget.domain.model.CleanupScanProgress
 import kotlinx.coroutines.ensureActive
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -11,6 +13,7 @@ import java.nio.file.Paths
 import java.nio.file.attribute.DosFileAttributes
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
+import kotlin.math.exp
 
 private const val PROGRESS_INTERVAL_MS = 350L
 private val NON_ALPHANUMERIC = Regex("[^a-z0-9]+")
@@ -57,7 +60,11 @@ private fun tokenizeName(value: String): List<String> {
 object WindowsCleanupScanner {
 
     private const val FILE_ATTRIBUTE_REPARSE_POINT = 0x400
-    private const val TEMP_MIN_AGE_MS = 24L * 60L * 60L * 1000L
+    private const val DAY_MS = 24L * 60L * 60L * 1000L
+    private const val TEMP_MIN_AGE_MS = DAY_MS
+    private const val TEMP_SAFE_AFTER_DAYS = 7L
+    private const val EMPTY_FOLDER_SAFE_AFTER_DAYS = 30L
+    private const val APP_DATA_SAFE_AFTER_DAYS = 90L
     private const val MAX_LEFTOVER_ITEMS = 600
     private const val MAX_TEMP_ITEMS = 400
     private const val MAX_EMPTY_FOLDER_ITEMS = 3_000
@@ -163,37 +170,66 @@ object WindowsCleanupScanner {
 
     suspend fun scanLeftoverAppData(
         activeAppNames: List<String>,
-        onProgress: (String) -> Unit
+        onProgress: (CleanupScanProgress) -> Unit
     ): List<CleanupItem> {
         coroutineContext.ensureActive()
 
         val matcher = ActiveAppMatcher(activeAppNames)
         val reporter = ProgressReporter(onProgress)
         val items = mutableListOf<CleanupItem>()
+        val roots = leftoverRoots()
+        val tempRoots = tempRoots()
+        val totalSegments = (roots.size + if (tempRoots.isEmpty()) 0 else 1).coerceAtLeast(1)
+        val runningProcesses = runningProcessPaths()
 
-        for (root in leftoverRoots()) {
+        reporter.update("Preparing cleanup scan...", 0, force = true)
+
+        roots.forEachIndexed { segmentIndex, root ->
             coroutineContext.ensureActive()
-            if (!Files.isDirectory(root.path)) continue
-            reporter.tick("Scanning ${root.label}...", force = true)
+            if (!Files.isDirectory(root.path)) return@forEachIndexed
 
-            for (child in listChildren(root.path)) {
+            val children = listChildren(root.path)
+            val totalChildren = children.size.coerceAtLeast(1)
+
+            children.forEachIndexed { childIndex, child ->
                 coroutineContext.ensureActive()
-                if (items.count { it.category == CleanupCategory.APP_DATA } >= MAX_LEFTOVER_ITEMS) break
+                val percent = segmentPercent(
+                    segmentIndex = segmentIndex,
+                    itemIndex = childIndex,
+                    itemCount = totalChildren,
+                    totalSegments = totalSegments,
+                    span = 85
+                )
+                reporter.update("Scanning ${root.label}...", percent)
 
-                val attributes = readDosAttributes(child) ?: continue
-                if (!attributes.isDirectory) continue
-                if (attributes.isSymbolicLink || isReparsePoint(child)) continue
-                if (attributes.isSystem) continue
+                if (items.count { it.category == CleanupCategory.APP_DATA } >= MAX_LEFTOVER_ITEMS) {
+                    return@forEachIndexed
+                }
 
-                val name = child.fileName?.toString() ?: continue
+                val attributes = readDosAttributes(child) ?: return@forEachIndexed
+                if (!attributes.isDirectory) return@forEachIndexed
+                if (attributes.isSymbolicLink || isReparsePoint(child)) return@forEachIndexed
+                if (attributes.isSystem) return@forEachIndexed
+
+                val name = child.fileName?.toString() ?: return@forEachIndexed
                 val normalizedName = normalizeName(name)
-                if (normalizedName.isBlank()) continue
-                if (normalizedName in leftoverSkipNames) continue
-                if (matcher.matches(name)) continue
+                if (normalizedName.isBlank()) return@forEachIndexed
+                if (normalizedName in leftoverSkipNames) return@forEachIndexed
+                if (matcher.matches(name)) return@forEachIndexed
 
-                reporter.tick("Measuring $name...")
-                val measurement = measurePath(child, reporter)
-                val lastModified = attributes.lastModifiedTime()?.toMillis()
+                reporter.update("Measuring $name...", percent)
+
+                val measurement = measurePath(child, reporter, percent)
+                val lastModified = maxOf(
+                    attributes.lastModifiedTime()?.toMillis() ?: 0L,
+                    measurement.newestModifiedEpochMs ?: 0L
+                ).takeIf { it > 0L }
+                val (safety, safetyReason) = assessSafety(
+                    path = child.toString(),
+                    category = CleanupCategory.APP_DATA,
+                    newestModifiedEpochMs = lastModified,
+                    runningProcesses = runningProcesses
+                )
 
                 items += CleanupItem(
                     path = child.toString(),
@@ -205,12 +241,22 @@ object WindowsCleanupScanner {
                     folderCount = measurement.folderCount,
                     lastModifiedEpochMs = lastModified,
                     isDirectory = true,
-                    reason = "No installed application or driver matches this folder name."
+                    reason = "No installed application or driver matches this folder name.",
+                    safety = safety,
+                    safetyReason = safetyReason
                 )
             }
         }
 
-        scanTempEntries(reporter, items)
+        scanTempEntries(
+            reporter = reporter,
+            items = items,
+            segmentIndex = roots.size,
+            totalSegments = totalSegments,
+            runningProcesses = runningProcesses
+        )
+
+        reporter.update("Finalizing results...", 97, force = true)
 
         return items
             .sortedWith(
@@ -222,7 +268,7 @@ object WindowsCleanupScanner {
 
     suspend fun scanEmptyFolderChains(
         driveRoot: String,
-        onProgress: (String) -> Unit
+        onProgress: (CleanupScanProgress) -> Unit
     ): List<CleanupItem> {
         coroutineContext.ensureActive()
 
@@ -234,15 +280,51 @@ object WindowsCleanupScanner {
         if (!Files.isDirectory(root)) return emptyList()
 
         val reporter = ProgressReporter(onProgress)
-        val state = EmptyScanState()
-        scanEmptyTree(
-            directory = root,
-            isRoot = true,
-            depth = 0,
-            driveLabel = root.toString(),
-            state = state,
-            reporter = reporter
-        )
+        val state = EmptyScanState(runningProcessPaths())
+        val topLevel = listChildren(root).filter { path ->
+            val name = path.fileName?.toString() ?: return@filter false
+            if (isIgnoredMetadataFile(name)) return@filter false
+            try {
+                Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        state.topLevelCount = topLevel.size.coerceAtLeast(1)
+        reporter.update("Preparing drive scan...", 0, force = true)
+
+        topLevel.forEachIndexed { index, child ->
+            coroutineContext.ensureActive()
+            state.topLevelIndex = index
+            state.topLevelStartVisited = state.visited
+
+            val label = child.fileName?.toString() ?: child.toString()
+            reporter.update(
+                "Searching $label...",
+                ((index.toDouble() / state.topLevelCount) * 90).toInt(),
+                force = true
+            )
+
+            val result = scanEmptyTree(
+                directory = child,
+                depth = 1,
+                driveLabel = root.toString(),
+                state = state,
+                reporter = reporter
+            )
+            if (!result.hasFiles) {
+                addEmptyFolderItem(child, root.toString(), result.emptyFolders, state)
+            }
+
+            reporter.update(
+                "Scanned ${state.visited} folders...",
+                (((index + 1.0) / state.topLevelCount) * 90).toInt(),
+                force = true
+            )
+        }
+
+        reporter.update("Finalizing results...", 97, force = true)
 
         return state.results
             .sortedBy { it.path.lowercase(Locale.ROOT) }
@@ -251,7 +333,6 @@ object WindowsCleanupScanner {
 
     private suspend fun scanEmptyTree(
         directory: Path,
-        isRoot: Boolean,
         depth: Int,
         driveLabel: String,
         state: EmptyScanState,
@@ -259,7 +340,7 @@ object WindowsCleanupScanner {
     ): EmptyTreeResult {
         coroutineContext.ensureActive()
         state.visited++
-        reporter.tick("Searching $directory...")
+        reportEmptyProgress(directory, state, reporter)
 
         if (state.results.size >= MAX_EMPTY_FOLDER_ITEMS ||
             state.visited > MAX_EMPTY_SCAN_VISITED ||
@@ -268,24 +349,18 @@ object WindowsCleanupScanner {
             return EmptyTreeResult(hasFiles = true, emptyFolders = 0)
         }
 
-        if (!isRoot) {
-            val attributes = readDosAttributes(directory)
-                ?: return EmptyTreeResult(hasFiles = true, emptyFolders = 0)
-            if (attributes.isSymbolicLink || isReparsePoint(directory)) {
-                return EmptyTreeResult(hasFiles = true, emptyFolders = 0)
-            }
-            if (attributes.isSystem || shouldSkipEmptyScanDirectory(directory)) {
-                return EmptyTreeResult(hasFiles = true, emptyFolders = 0)
-            }
+        val attributes = readDosAttributes(directory)
+            ?: return EmptyTreeResult(hasFiles = true, emptyFolders = 0)
+        if (attributes.isSymbolicLink || isReparsePoint(directory)) {
+            return EmptyTreeResult(hasFiles = true, emptyFolders = 0)
+        }
+        if (attributes.isSystem || shouldSkipEmptyScanDirectory(directory)) {
+            return EmptyTreeResult(hasFiles = true, emptyFolders = 0)
         }
 
         val children = listChildren(directory)
         if (children.isEmpty()) {
-            return if (isRoot) {
-                EmptyTreeResult(hasFiles = false, emptyFolders = 0)
-            } else {
-                EmptyTreeResult(hasFiles = false, emptyFolders = 1)
-            }
+            return EmptyTreeResult(hasFiles = false, emptyFolders = 1)
         }
 
         var hasFiles = false
@@ -317,7 +392,6 @@ object WindowsCleanupScanner {
 
                 val childResult = scanEmptyTree(
                     directory = child,
-                    isRoot = false,
                     depth = depth + 1,
                     driveLabel = driveLabel,
                     state = state,
@@ -334,12 +408,6 @@ object WindowsCleanupScanner {
         }
 
         if (!hasFiles) {
-            if (isRoot) {
-                emptyChildren.forEach { (child, emptyFolderCount) ->
-                    addEmptyFolderItem(child, driveLabel, emptyFolderCount, state)
-                }
-                return EmptyTreeResult(hasFiles = false, emptyFolders = 0)
-            }
             return EmptyTreeResult(
                 hasFiles = false,
                 emptyFolders = 1 + emptyChildren.sumOf { it.second }
@@ -362,6 +430,14 @@ object WindowsCleanupScanner {
     ) {
         if (state.results.size >= MAX_EMPTY_FOLDER_ITEMS) return
         val attributes = readDosAttributes(path) ?: return
+        val lastModified = attributes.lastModifiedTime()?.toMillis()
+        val (safety, safetyReason) = assessSafety(
+            path = path.toString(),
+            category = CleanupCategory.EMPTY_FOLDER,
+            newestModifiedEpochMs = lastModified,
+            runningProcesses = state.runningProcesses
+        )
+
         state.results += CleanupItem(
             path = path.toString(),
             name = path.fileName?.toString() ?: path.toString(),
@@ -370,43 +446,72 @@ object WindowsCleanupScanner {
             sizeBytes = 0L,
             fileCount = 0,
             folderCount = emptyFolderCount.coerceAtLeast(1),
-            lastModifiedEpochMs = attributes.lastModifiedTime()?.toMillis(),
+            lastModifiedEpochMs = lastModified,
             isDirectory = true,
-            reason = "This folder and all of its subfolders contain no files."
+            reason = "This folder and all of its subfolders contain no files.",
+            safety = safety,
+            safetyReason = safetyReason
         )
     }
 
     private suspend fun scanTempEntries(
         reporter: ProgressReporter,
-        items: MutableList<CleanupItem>
+        items: MutableList<CleanupItem>,
+        segmentIndex: Int,
+        totalSegments: Int,
+        runningProcesses: List<String>
     ) {
         val cutoff = System.currentTimeMillis() - TEMP_MIN_AGE_MS
 
         for (root in tempRoots()) {
             coroutineContext.ensureActive()
             if (!Files.isDirectory(root.path)) continue
-            reporter.tick("Scanning ${root.label}...", force = true)
 
-            for (child in listChildren(root.path)) {
+            val children = listChildren(root.path)
+            val totalChildren = children.size.coerceAtLeast(1)
+
+            children.forEachIndexed { childIndex, child ->
                 coroutineContext.ensureActive()
-                if (items.count { it.category == CleanupCategory.TEMP } >= MAX_TEMP_ITEMS) break
+                val percent = segmentPercent(
+                    segmentIndex = segmentIndex,
+                    itemIndex = childIndex,
+                    itemCount = totalChildren,
+                    totalSegments = totalSegments,
+                    span = 85
+                )
+                reporter.update("Scanning ${root.label}...", percent)
 
-                val attributes = readDosAttributes(child) ?: continue
-                if (attributes.isSymbolicLink || isReparsePoint(child)) continue
+                if (items.count { it.category == CleanupCategory.TEMP } >= MAX_TEMP_ITEMS) {
+                    return@forEachIndexed
+                }
+
+                val attributes = readDosAttributes(child) ?: return@forEachIndexed
+                if (attributes.isSymbolicLink || isReparsePoint(child)) return@forEachIndexed
 
                 val modified = attributes.lastModifiedTime()?.toMillis() ?: 0L
-                if (modified > cutoff) continue
+                if (modified > cutoff) return@forEachIndexed
 
-                val name = child.fileName?.toString() ?: continue
+                val name = child.fileName?.toString() ?: return@forEachIndexed
+
                 val measurement = if (attributes.isDirectory) {
-                    measurePath(child, reporter)
+                    measurePath(child, reporter, percent)
                 } else {
                     Measurement(
                         sizeBytes = attributes.size(),
                         fileCount = 1,
-                        folderCount = 0
+                        folderCount = 0,
+                        newestModifiedEpochMs = modified
                     )
                 }
+
+                val lastModified = maxOf(modified, measurement.newestModifiedEpochMs ?: 0L)
+                    .takeIf { it > 0L }
+                val (safety, safetyReason) = assessSafety(
+                    path = child.toString(),
+                    category = CleanupCategory.TEMP,
+                    newestModifiedEpochMs = lastModified,
+                    runningProcesses = runningProcesses
+                )
 
                 items += CleanupItem(
                     path = child.toString(),
@@ -416,19 +521,26 @@ object WindowsCleanupScanner {
                     sizeBytes = measurement.sizeBytes,
                     fileCount = measurement.fileCount,
                     folderCount = measurement.folderCount,
-                    lastModifiedEpochMs = modified,
+                    lastModifiedEpochMs = lastModified,
                     isDirectory = attributes.isDirectory,
-                    reason = "Temporary item untouched for more than 24 hours."
+                    reason = "Temporary item untouched for more than 24 hours.",
+                    safety = safety,
+                    safetyReason = safetyReason
                 )
             }
         }
     }
 
-    private suspend fun measurePath(root: Path, reporter: ProgressReporter): Measurement {
+    private suspend fun measurePath(
+        root: Path,
+        reporter: ProgressReporter,
+        percent: Int
+    ): Measurement {
         var sizeBytes = 0L
         var fileCount = 0
         var folderCount = 0
         var visited = 0
+        var newestModified = 0L
 
         val stack = ArrayDeque<Path>()
         stack.add(root)
@@ -442,6 +554,10 @@ object WindowsCleanupScanner {
                 val attributes = readDosAttributes(child) ?: continue
                 if (attributes.isSymbolicLink || isReparsePoint(child)) continue
 
+                attributes.lastModifiedTime()?.toMillis()?.let { modified ->
+                    if (modified > newestModified) newestModified = modified
+                }
+
                 if (attributes.isDirectory) {
                     folderCount++
                     stack.add(child)
@@ -451,11 +567,109 @@ object WindowsCleanupScanner {
                 }
             }
             if (visited % 2_000 == 0) {
-                reporter.tick("Measuring ${root.fileName ?: root}...")
+                reporter.update("Measuring ${root.fileName ?: root}...", percent)
             }
         }
 
-        return Measurement(sizeBytes, fileCount, folderCount)
+        return Measurement(
+            sizeBytes = sizeBytes,
+            fileCount = fileCount,
+            folderCount = folderCount,
+            newestModifiedEpochMs = newestModified.takeIf { it > 0L }
+        )
+    }
+
+    private fun segmentPercent(
+        segmentIndex: Int,
+        itemIndex: Int,
+        itemCount: Int,
+        totalSegments: Int,
+        span: Int
+    ): Int {
+        if (totalSegments <= 0) return 0
+        val fraction = (segmentIndex + (itemIndex.toDouble() / itemCount.coerceAtLeast(1))) /
+            totalSegments
+        return (fraction * span).toInt().coerceIn(0, span)
+    }
+
+    private fun reportEmptyProgress(
+        directory: Path,
+        state: EmptyScanState,
+        reporter: ProgressReporter
+    ) {
+        val slot = 90.0 / state.topLevelCount.coerceAtLeast(1)
+        val scannedInSlot = (state.visited - state.topLevelStartVisited).coerceAtLeast(0)
+        val fraction = 1.0 - exp(-scannedInSlot / 2_500.0)
+        val percent = ((state.topLevelIndex + fraction) * slot).toInt().coerceIn(0, 90)
+        reporter.update("Searching $directory...", percent)
+    }
+
+    private fun runningProcessPaths(): List<String> {
+        return try {
+            ProcessHandle.allProcesses()
+                .iterator()
+                .asSequence()
+                .mapNotNull { handle -> handle.info().command().orElse(null) }
+                .map(::normalizePath)
+                .filter { it.isNotBlank() }
+                .distinct()
+                .toList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun normalizePath(value: String): String {
+        return value
+            .lowercase(Locale.ROOT)
+            .replace('/', '\\')
+            .trimEnd('\\')
+    }
+
+    private fun findProcessUsing(path: String, runningProcesses: List<String>): String? {
+        val normalized = normalizePath(path)
+        if (normalized.isBlank()) return null
+
+        val match = runningProcesses.firstOrNull { processPath ->
+            processPath == normalized || processPath.startsWith("$normalized\\")
+        } ?: return null
+
+        return match.substringAfterLast('\\').ifBlank { match }
+    }
+
+    private fun assessSafety(
+        path: String,
+        category: CleanupCategory,
+        newestModifiedEpochMs: Long?,
+        runningProcesses: List<String>
+    ): Pair<CleanupSafety, String> {
+        findProcessUsing(path, runningProcesses)?.let { processName ->
+            return CleanupSafety.IN_USE to "Currently used by $processName."
+        }
+
+        // Last-access timestamps are deliberately ignored: Windows frequently
+        // disables them, and directory traversal can update them by itself.
+        val newestActivity = newestModifiedEpochMs ?: 0L
+        if (newestActivity <= 0L) {
+            return CleanupSafety.RECENTLY_USED to
+                "Activity timestamps are unavailable. Review this item before removing it."
+        }
+
+        val ageDays = ((System.currentTimeMillis() - newestActivity).coerceAtLeast(0L)) / DAY_MS
+        val safeAfterDays = when (category) {
+            CleanupCategory.TEMP -> TEMP_SAFE_AFTER_DAYS
+            CleanupCategory.EMPTY_FOLDER -> EMPTY_FOLDER_SAFE_AFTER_DAYS
+            CleanupCategory.APP_DATA -> APP_DATA_SAFE_AFTER_DAYS
+        }
+
+        return when {
+            ageDays >= safeAfterDays -> CleanupSafety.SAFE to
+                "No running process uses this item and it has been inactive for $ageDays days."
+            ageDays <= 1L -> CleanupSafety.RECENTLY_USED to
+                "Modified or accessed in the last 24 hours. Review this item before removing it."
+            else -> CleanupSafety.RECENTLY_USED to
+                "Last activity was $ageDays days ago. Review this item before removing it."
+        }
     }
 
     private fun leftoverRoots(): List<ScanRoot> {
@@ -554,7 +768,8 @@ object WindowsCleanupScanner {
     private data class Measurement(
         val sizeBytes: Long,
         val fileCount: Int,
-        val folderCount: Int
+        val folderCount: Int,
+        val newestModifiedEpochMs: Long?
     )
 
     private data class EmptyTreeResult(
@@ -562,8 +777,13 @@ object WindowsCleanupScanner {
         val emptyFolders: Int
     )
 
-    private class EmptyScanState {
+    private class EmptyScanState(
+        val runningProcesses: List<String>
+    ) {
         var visited: Int = 0
+        var topLevelIndex: Int = 0
+        var topLevelCount: Int = 1
+        var topLevelStartVisited: Int = 0
         val results: MutableList<CleanupItem> = mutableListOf()
     }
 
@@ -601,15 +821,15 @@ object WindowsCleanupScanner {
     }
 
     private class ProgressReporter(
-        private val onProgress: (String) -> Unit
+        private val onProgress: (CleanupScanProgress) -> Unit
     ) {
         private var lastReportedAt: Long = 0L
 
-        fun tick(message: String, force: Boolean = false) {
+        fun update(message: String, percent: Int, force: Boolean = false) {
             val now = System.currentTimeMillis()
             if (!force && now - lastReportedAt < PROGRESS_INTERVAL_MS) return
             lastReportedAt = now
-            onProgress(message)
+            onProgress(CleanupScanProgress(percent = percent.coerceIn(0, 100), status = message))
         }
     }
 }

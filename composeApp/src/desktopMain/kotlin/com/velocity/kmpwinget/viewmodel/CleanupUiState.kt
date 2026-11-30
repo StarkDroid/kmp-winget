@@ -2,6 +2,7 @@ package com.velocity.kmpwinget.viewmodel
 
 import com.velocity.kmpwinget.domain.model.CleanupItem
 import com.velocity.kmpwinget.domain.model.CleanupMode
+import com.velocity.kmpwinget.domain.model.CleanupSafety
 import java.util.Locale
 
 data class CleanupUiState(
@@ -13,6 +14,7 @@ data class CleanupUiState(
     val isScanning: Boolean = false,
     val isDeleting: Boolean = false,
     val scanStatus: String = "",
+    val scanPercent: Int? = null,
     val selectedDriveRoot: String? = null,
     val hasScannedLeftovers: Boolean = false,
     val hasScannedEmptyFolders: Boolean = false,
@@ -41,6 +43,21 @@ data class CleanupUiState(
 
     val selectedSizeBytes: Long
         get() = selectedItems.sumOf { it.sizeBytes }
+
+    val selectedUnsafeCount: Int
+        get() = selectedItems.count { it.safety != CleanupSafety.SAFE }
+
+    val currentItemCount: Int
+        get() = currentItems.size
+
+    val safeCount: Int
+        get() = currentItems.count { it.safety == CleanupSafety.SAFE }
+
+    val recentlyUsedCount: Int
+        get() = currentItems.count { it.safety == CleanupSafety.RECENTLY_USED }
+
+    val inUseCount: Int
+        get() = currentItems.count { it.safety == CleanupSafety.IN_USE }
 
     val totalSizeBytes: Long
         get() = currentItems.sumOf { it.sizeBytes }

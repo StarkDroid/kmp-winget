@@ -6,6 +6,8 @@ import com.velocity.kmpwinget.core.Formatting
 import com.velocity.kmpwinget.domain.model.BackgroundQueueState
 import com.velocity.kmpwinget.domain.model.CleanupItem
 import com.velocity.kmpwinget.domain.model.CleanupMode
+import com.velocity.kmpwinget.domain.model.CleanupSafety
+import com.velocity.kmpwinget.domain.model.CleanupScanProgress
 import com.velocity.kmpwinget.domain.model.DriverClass
 import com.velocity.kmpwinget.domain.model.DriverPackage
 import com.velocity.kmpwinget.domain.model.NavigationTab
@@ -319,6 +321,19 @@ class MainViewModel(
                     )
                 }
             }
+            is MainUiIntent.SelectSafeCleanupItems -> {
+                _uiState.update { state ->
+                    val safeIds = state.cleanup.visibleItems
+                        .filter { it.safety == CleanupSafety.SAFE }
+                        .map { it.id }
+                        .toSet()
+                    state.copy(
+                        cleanup = state.cleanup.copy(
+                            selectedIds = state.cleanup.selectedIds + safeIds
+                        )
+                    )
+                }
+            }
             is MainUiIntent.ClearCleanupSelection -> {
                 _uiState.update { state ->
                     state.copy(cleanup = state.cleanup.copy(selectedIds = emptySet()))
@@ -387,6 +402,7 @@ class MainViewModel(
             state.copy(
                 cleanup = state.cleanup.copy(
                     isScanning = false,
+                    scanPercent = null,
                     scanStatus = if (announce) "Scan cancelled." else "Scan stopped.",
                     resultMessage = if (announce) "Cleanup scan cancelled." else state.cleanup.resultMessage,
                     resultIsError = false
@@ -420,6 +436,7 @@ class MainViewModel(
             state.copy(
                 cleanup = state.cleanup.copy(
                     isScanning = true,
+                    scanPercent = 0,
                     scanStatus = when (mode) {
                         CleanupMode.LEFTOVER_APPDATA -> "Looking for leftover app data..."
                         CleanupMode.EMPTY_FOLDERS -> "Searching $drive for empty folder chains..."
@@ -459,20 +476,28 @@ class MainViewModel(
                             hasScannedEmptyFolders = true
                         )
                     }
+                    val safeCount = items.count { it.safety == CleanupSafety.SAFE }
                     state.copy(
                         cleanup = updated.copy(
                             isScanning = false,
+                            scanPercent = 100,
                             scanStatus = if (items.isEmpty()) {
                                 "No cleanup candidates found."
                             } else {
-                                "Found ${items.size} cleanup candidate${if (items.size == 1) "" else "s"}."
+                                "Found ${items.size} cleanup candidate${if (items.size == 1) "" else "s"}; " +
+                                    "$safeCount marked safe to remove."
                             }
                         )
                     )
                 }
             } catch (e: CancellationException) {
                 _uiState.update { state ->
-                    state.copy(cleanup = state.cleanup.copy(isScanning = false))
+                    state.copy(
+                        cleanup = state.cleanup.copy(
+                            isScanning = false,
+                            scanPercent = null
+                        )
+                    )
                 }
                 throw e
             } catch (e: Exception) {
@@ -480,6 +505,7 @@ class MainViewModel(
                     state.copy(
                         cleanup = state.cleanup.copy(
                             isScanning = false,
+                            scanPercent = null,
                             resultMessage = "Cleanup scan failed: ${e.message ?: "Unknown error"}",
                             resultIsError = true
                         )
@@ -489,10 +515,15 @@ class MainViewModel(
         }
     }
 
-    private fun updateCleanupStatus(status: String) {
+    private fun updateCleanupStatus(progress: CleanupScanProgress) {
         _uiState.update { state ->
             if (state.cleanup.isScanning) {
-                state.copy(cleanup = state.cleanup.copy(scanStatus = status))
+                state.copy(
+                    cleanup = state.cleanup.copy(
+                        scanStatus = progress.status,
+                        scanPercent = progress.percent
+                    )
+                )
             } else {
                 state
             }

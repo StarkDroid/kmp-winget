@@ -66,6 +66,7 @@ fun CleanupIsland(
     onFilterChange: (String) -> Unit,
     onToggleItem: (String) -> Unit,
     onSelectAll: () -> Unit,
+    onSelectSafe: () -> Unit,
     onClearSelection: () -> Unit,
     onRevealItem: (com.velocity.kmpwinget.domain.model.CleanupItem) -> Unit,
     onRequestDelete: () -> Unit,
@@ -88,7 +89,8 @@ fun CleanupIsland(
                 onDriveChange = onDriveChange,
                 onScan = onScan,
                 onCancelScan = onCancelScan,
-                onFilterChange = onFilterChange
+                onFilterChange = onFilterChange,
+                onSelectSafe = onSelectSafe
             )
 
             if (state.resultMessage != null) {
@@ -103,6 +105,7 @@ fun CleanupIsland(
             if (state.isScanning || state.isDeleting) {
                 CleanupProgressStrip(
                     status = state.scanStatus,
+                    percent = state.scanPercent,
                     isDeleting = state.isDeleting,
                     isDarkMode = isDarkMode
                 )
@@ -159,7 +162,10 @@ fun CleanupIsland(
                             CleanupMode.LEFTOVER_APPDATA -> "Scanning application data folders"
                             CleanupMode.EMPTY_FOLDERS -> "Walking the selected drive"
                         },
-                        subtitle = state.scanStatus.ifBlank { "This can take a moment on larger drives." },
+                        subtitle = buildString {
+                            if (state.scanPercent != null) append("${state.scanPercent}% • ")
+                            append(state.scanStatus.ifBlank { "This can take a moment on larger drives." })
+                        },
                         isDarkMode = isDarkMode
                     )
 
@@ -203,7 +209,8 @@ private fun CleanupToolbar(
     onDriveChange: (String) -> Unit,
     onScan: () -> Unit,
     onCancelScan: () -> Unit,
-    onFilterChange: (String) -> Unit
+    onFilterChange: (String) -> Unit,
+    onSelectSafe: () -> Unit
 ) {
     val busy = state.isScanning || state.isDeleting
 
@@ -330,6 +337,107 @@ private fun CleanupToolbar(
                 onQueryChange = onFilterChange
             )
         }
+
+        if (!busy && state.currentItemCount > 0) {
+            CleanupSafetySummary(
+                safeCount = state.safeCount,
+                recentlyUsedCount = state.recentlyUsedCount,
+                inUseCount = state.inUseCount,
+                isDarkMode = isDarkMode,
+                onSelectSafe = onSelectSafe
+            )
+        }
+    }
+}
+
+@Composable
+private fun CleanupSafetySummary(
+    safeCount: Int,
+    recentlyUsedCount: Int,
+    inUseCount: Int,
+    isDarkMode: Boolean,
+    onSelectSafe: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SafetyCountPill(
+            label = "Safe to Remove",
+            count = safeCount,
+            background = if (isDarkMode) Color(0xFF064E3B) else Color(0xFFD1FAE5),
+            foreground = if (isDarkMode) Color(0xFF6EE7B7) else Color(0xFF059669)
+        )
+        if (recentlyUsedCount > 0) {
+            SafetyCountPill(
+                label = "Recently Used",
+                count = recentlyUsedCount,
+                background = if (isDarkMode) Color(0xFF78350F) else Color(0xFFFEF3C7),
+                foreground = if (isDarkMode) Color(0xFFFCD34D) else Color(0xFFB45309)
+            )
+        }
+        if (inUseCount > 0) {
+            SafetyCountPill(
+                label = "In Use",
+                count = inUseCount,
+                background = if (isDarkMode) AppColors.dangerBadgeBgDark else AppColors.dangerBadgeBgLight,
+                foreground = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        if (safeCount > 0) {
+            Box(
+                modifier = Modifier
+                    .subtleIslandControl(shape = RoundedCornerShape(8.dp), isDarkMode = isDarkMode)
+                    .clickable(onClick = onSelectSafe)
+                    .padding(horizontal = 10.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = "Select safe ($safeCount)",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SafetyCountPill(
+    label: String,
+    count: Int,
+    background: Color,
+    foreground: Color
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(background)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = foreground
+            )
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = "$count",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = foreground
+            )
+        )
     }
 }
 
@@ -566,9 +674,12 @@ private fun CleanupResultBanner(
 @Composable
 private fun CleanupProgressStrip(
     status: String,
+    percent: Int?,
     isDeleting: Boolean,
     isDarkMode: Boolean
 ) {
+    val progressPercent = if (isDeleting) null else percent
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -584,6 +695,7 @@ private fun CleanupProgressStrip(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = status.ifBlank { if (isDeleting) "Working..." else "Scanning..." },
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -591,15 +703,38 @@ private fun CleanupProgressStrip(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (progressPercent != null) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "$progressPercent%",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+                    )
+                )
+            }
         }
-        LinearProgressIndicator(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp)),
-            color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight,
-            trackColor = if (isDarkMode) Color(0x22FFFFFF) else Color(0x14000000)
-        )
+
+        if (progressPercent != null) {
+            LinearProgressIndicator(
+                progress = { progressPercent / 100f },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight,
+                trackColor = if (isDarkMode) Color(0x22FFFFFF) else Color(0x14000000)
+            )
+        } else {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight,
+                trackColor = if (isDarkMode) Color(0x22FFFFFF) else Color(0x14000000)
+            )
+        }
     }
 }
 
@@ -632,19 +767,31 @@ private fun CleanupFooterBar(
 
         Spacer(Modifier.width(10.dp))
 
-        Text(
-            text = if (state.selectedCount == 0) {
-                "Select items to clean up"
-            } else {
-                "${state.selectedCount} selected • ${com.velocity.kmpwinget.core.Formatting.bytes(state.selectedSizeBytes)}"
-            },
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontWeight = FontWeight.Medium,
-                fontSize = 11.5.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            ),
-            modifier = Modifier.weight(1f)
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (state.selectedCount == 0) {
+                    "Select items to clean up"
+                } else {
+                    "${state.selectedCount} selected • ${com.velocity.kmpwinget.core.Formatting.bytes(state.selectedSizeBytes)}"
+                },
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+            if (state.selectedUnsafeCount > 0) {
+                Text(
+                    text = "${state.selectedUnsafeCount} recently used or in-use item(s) need review",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        color = if (isDarkMode) Color(0xFFFCD34D) else Color(0xFFB45309)
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
 
         if (state.selectedCount > 0) {
             DeleteUnderglowButton(

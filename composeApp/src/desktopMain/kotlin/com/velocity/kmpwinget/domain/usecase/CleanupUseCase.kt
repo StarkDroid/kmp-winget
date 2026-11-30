@@ -2,6 +2,7 @@ package com.velocity.kmpwinget.domain.usecase
 
 import com.velocity.kmpwinget.domain.model.CleanupDeleteReport
 import com.velocity.kmpwinget.domain.model.CleanupItem
+import com.velocity.kmpwinget.domain.model.CleanupScanProgress
 import com.velocity.kmpwinget.domain.model.Package
 import com.velocity.kmpwinget.domain.repository.ICleanupRepository
 
@@ -11,7 +12,7 @@ class CleanupUseCase(
     suspend fun findLeftoverAppData(
         packages: List<Package>,
         driverProviders: List<String>,
-        onProgress: (String) -> Unit
+        onProgress: (CleanupScanProgress) -> Unit
     ): List<CleanupItem> {
         val activeNames = buildList {
             packages.forEach { pkg ->
@@ -29,7 +30,7 @@ class CleanupUseCase(
 
     suspend fun findEmptyFolderChains(
         driveRoot: String,
-        onProgress: (String) -> Unit
+        onProgress: (CleanupScanProgress) -> Unit
     ): List<CleanupItem> {
         return cleanupRepository.scanEmptyFolderChains(driveRoot, onProgress)
     }

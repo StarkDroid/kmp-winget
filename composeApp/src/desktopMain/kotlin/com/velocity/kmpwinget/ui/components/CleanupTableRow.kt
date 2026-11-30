@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.velocity.kmpwinget.core.Formatting
 import com.velocity.kmpwinget.domain.model.CleanupCategory
 import com.velocity.kmpwinget.domain.model.CleanupItem
+import com.velocity.kmpwinget.domain.model.CleanupSafety
 import com.velocity.kmpwinget.theme.AppColors
 import com.velocity.kmpwinget.theme.IslandRoundedCheckbox
 import com.velocity.kmpwinget.theme.subtleIslandControl
@@ -55,16 +56,20 @@ fun CleanupTableHeader(isDarkMode: Boolean) {
         )
         HeaderText(
             text = "Type",
-            modifier = Modifier.width(98.dp)
+            modifier = Modifier.width(92.dp)
+        )
+        HeaderText(
+            text = "Safety",
+            modifier = Modifier.width(112.dp)
         )
         HeaderText(
             text = "Size",
-            modifier = Modifier.width(86.dp),
+            modifier = Modifier.width(80.dp),
             textAlign = TextAlign.End
         )
         HeaderText(
             text = "Last Modified",
-            modifier = Modifier.width(120.dp),
+            modifier = Modifier.width(112.dp),
             textAlign = TextAlign.End
         )
         Spacer(Modifier.width(10.dp))
@@ -162,15 +167,22 @@ fun CleanupTableRow(
             Spacer(Modifier.width(8.dp))
 
             Box(
-                modifier = Modifier.width(98.dp),
+                modifier = Modifier.width(92.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 CleanupCategoryBadge(category = item.category, isDarkMode = isDarkMode)
             }
 
+            Box(
+                modifier = Modifier.width(112.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                CleanupSafetyBadge(safety = item.safety, isDarkMode = isDarkMode)
+            }
+
             Text(
                 text = Formatting.bytes(item.sizeBytes),
-                modifier = Modifier.width(86.dp),
+                modifier = Modifier.width(80.dp),
                 textAlign = TextAlign.End,
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontSize = 11.5.sp,
@@ -181,7 +193,7 @@ fun CleanupTableRow(
 
             Text(
                 text = Formatting.date(item.lastModifiedEpochMs),
-                modifier = Modifier.width(120.dp),
+                modifier = Modifier.width(112.dp),
                 textAlign = TextAlign.End,
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontSize = 11.sp,
@@ -229,6 +241,45 @@ private fun HeaderText(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     )
+}
+
+@Composable
+private fun CleanupSafetyBadge(
+    safety: CleanupSafety,
+    isDarkMode: Boolean
+) {
+    val (background, foreground) = when (safety) {
+        CleanupSafety.SAFE -> Pair(
+            if (isDarkMode) Color(0xFF064E3B) else Color(0xFFD1FAE5),
+            if (isDarkMode) Color(0xFF6EE7B7) else Color(0xFF059669)
+        )
+        CleanupSafety.RECENTLY_USED -> Pair(
+            if (isDarkMode) Color(0xFF78350F) else Color(0xFFFEF3C7),
+            if (isDarkMode) Color(0xFFFCD34D) else Color(0xFFB45309)
+        )
+        CleanupSafety.IN_USE -> Pair(
+            if (isDarkMode) AppColors.dangerBadgeBgDark else AppColors.dangerBadgeBgLight,
+            if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(background)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = safety.label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = foreground
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 @Composable

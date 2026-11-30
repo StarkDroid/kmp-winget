@@ -30,6 +30,7 @@ A modern, high-performance Windows package manager built with **Kotlin Multiplat
 - 🔍 **Real-Time Search & Smart Filtering**: Instant debounced search by name, ID, publisher, with filters by source (`winget`, `msstore`, `local`) and multi-criteria sorting.
 - 🧹 **System & Maintenance Dashboard**: Live CPU/RAM/network telemetry, real driver-store VRAM detection, storage drive breakdown (C:, D:, etc.), one-click Windows Disk Cleanup launcher, and WinGet source/cache optimization.
 - 🧼 **Dedicated Cleanup Page**: Scans application-data roots for folders that no longer match an installed app or driver, finds empty folder chains on a selected drive, and moves confirmed selections to the Recycle Bin with per-item Explorer reveal.
+- 🛡️ **Safety Scoring & Scan Progress**: Each cleanup candidate is tagged **Safe to Remove**, **Recently Used**, or **In Use** based on running-process usage and modification recency, with one-click selection of safe items and a live scan percentage.
 - 🌗 **Adaptive Material 3 Dark/Light Theming**: Clean single-switch theme toggle with smooth animation and native Windows title bar synchronization.
 - 📜 **Live Operation Terminal**: Real-time live log drawer in operation dialogs to view stdout/stderr streaming from package management operations.
 - 🚀 **Automated Releases**: Every merge to `main` builds `.msi` and `.exe` installers, generates a changelog from commit history, and publishes a GitHub release with SHA-256 checksums.

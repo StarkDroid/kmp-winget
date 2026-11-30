@@ -21,6 +21,25 @@ enum class CleanupCategory(val displayName: String) {
 }
 
 /**
+ * Safety assessment for a cleanup candidate.
+ *
+ * The assessment combines running-process usage with the newest modification and
+ * access timestamps found inside the item. The thresholds are deliberately
+ * conservative and differ per category: temp data becomes safe sooner than app
+ * data, while empty folder chains are judged by the folder timestamp alone.
+ */
+enum class CleanupSafety(val label: String) {
+    SAFE("Safe to Remove"),
+    RECENTLY_USED("Recently Used"),
+    IN_USE("In Use")
+}
+
+data class CleanupScanProgress(
+    val percent: Int,
+    val status: String
+)
+
+/**
  * A single folder or file discovered by a cleanup scan.
  *
  * [path] is the absolute path shown to the user and used for reveal/delete actions.
@@ -36,13 +55,15 @@ data class CleanupItem(
     val folderCount: Int,
     val lastModifiedEpochMs: Long?,
     val isDirectory: Boolean,
-    val reason: String
+    val reason: String,
+    val safety: CleanupSafety,
+    val safetyReason: String
 ) {
     val id: String
         get() = path.lowercase()
 
     val searchText: String
-        get() = "$name $path $rootLabel $reason".lowercase()
+        get() = "$name $path $rootLabel $reason ${safety.label} $safetyReason".lowercase()
 }
 
 data class CleanupFailure(
