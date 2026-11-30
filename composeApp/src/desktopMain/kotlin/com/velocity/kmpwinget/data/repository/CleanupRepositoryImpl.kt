@@ -1,5 +1,6 @@
 package com.velocity.kmpwinget.data.repository
 
+import com.velocity.kmpwinget.data.datasource.WindowsCleanupHelper
 import com.velocity.kmpwinget.data.datasource.WindowsCleanupScanner
 import com.velocity.kmpwinget.domain.model.CleanupDeleteReport
 import com.velocity.kmpwinget.domain.model.CleanupFailure
@@ -18,14 +19,16 @@ class CleanupRepositoryImpl : ICleanupRepository {
         activeAppNames: List<String>,
         onProgress: (CleanupScanProgress) -> Unit
     ): List<CleanupItem> = withContext(Dispatchers.IO) {
-        WindowsCleanupScanner.scanLeftoverAppData(activeAppNames, onProgress)
+        WindowsCleanupHelper.scanLeftoverAppData(activeAppNames, onProgress)
+            ?: WindowsCleanupScanner.scanLeftoverAppData(activeAppNames, onProgress)
     }
 
     override suspend fun scanEmptyFolderChains(
         driveRoot: String,
         onProgress: (CleanupScanProgress) -> Unit
     ): List<CleanupItem> = withContext(Dispatchers.IO) {
-        WindowsCleanupScanner.scanEmptyFolderChains(driveRoot, onProgress)
+        WindowsCleanupHelper.scanEmptyFolderChains(driveRoot, onProgress)
+            ?: WindowsCleanupScanner.scanEmptyFolderChains(driveRoot, onProgress)
     }
 
     override suspend fun deleteItems(

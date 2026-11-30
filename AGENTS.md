@@ -38,7 +38,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │   │   ├── WindowsRegistryScanner.kt  # JNA Win32 Registry scanner for instant (<30ms) app discovery
 │   │   ├── WindowsDriverStoreScanner.kt # pnputil /enum-drivers parser for installed drivers
 │   │   ├── WindowsUpdateDriverScanner.kt # Windows Update Agent driver search
-│   │   ├── WindowsCleanupScanner.kt   # Leftover app-data and empty-folder-chain scanner
+│   │   ├── WindowsCleanupScanner.kt   # In-process fallback scanner when the helper is unavailable
 │   │   └── WindowsHardwareMonitor.kt  # Live CPU/RAM/network telemetry via Win32 + JNA
 │   └── repository/
 │       ├── PackageRepositoryImpl.kt   # IPackageRepository implementation with caching & local update matching
@@ -78,6 +78,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 ├── platform/
 │   ├── WindowsNativeBridge.kt         # JNA DWM titlebar dark/light theme integration
 │   ├── WindowsIconLoader.kt           # Extracts executable icons for package rows
+│   ├── WindowsHelper.kt               # Locates and runs the Rust helper sidecar
 │   ├── WindowsDriverUpdateInstaller.kt # Elevated WUA driver download and installation
 │   └── WindowsFileActions.kt          # Explorer reveal and safe Recycle Bin moves
 ├── theme/
@@ -106,6 +107,18 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 └── main.kt                            # Application entry point with native titlebar sync
 ```
 
+The native sidecar lives outside the Kotlin source tree:
+
+```
+tools/kmpwinget-helper/                # Rust helper (WUA search/install, cleanup scan)
+├── Cargo.toml
+└── src/
+    ├── main.rs                        # CLI commands and JSON event output
+    ├── wua.rs                         # Windows Update Agent COM search/install
+    ├── elevation.rs                   # ShellExecuteEx "runas" self-elevation
+    └── cleanup.rs                     # Leftover app-data and empty-folder scanner
+```
+
 ---
 
 ## Core Invariants & Engineering Best Practices
@@ -126,7 +139,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 ### 3. Driver Updates
 - **Installed Drivers**: Enumerate the Windows Driver Store with `pnputil.exe /enum-drivers`; parse output with the system code page, not UTF-8.
 - **Update Source of Truth**: Driver updates must come from the Windows Update Agent (`Microsoft.Update.Session`, `Type='Driver'`). Never infer driver updates from a WinGet search: WinGet is an application package manager and has no driver catalog.
-- **Installation Surface**: Download and install the specific WUA driver package from inside the app using `WindowsDriverUpdateInstaller`. It launches an elevated helper (standard UAC prompt) and returns success/error, download, and reboot details. Never redirect the user to Windows Update settings, and never install without an explicit user action.
+- **Installation Surface**: Download and install the specific WUA driver package from inside the app using `WindowsDriverUpdateInstaller` and the Rust helper. It self-elevates with the standard UAC prompt and returns success/error, download, and reboot details. Never redirect the user to Windows Update settings, and never install without an explicit user action.
 - **Version Checks**: Use `VersionComparator.isNewer` before marking `DriverPackage.hasUpdate`.
 
 ### 4. Window & Native Theming Rules
@@ -146,4 +159,14 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 - **Safety Filters**: The tag chips filter the current list; clicking the active tag or **All** clears the filter. Selection, select-all, and **Select safe** must operate only on the visible (filtered) items, and mode/drive changes must clear the tag filter.
 - **Path Guards**: Skip reparse points, symbolic links, system directories, and known package caches. Refuse any path containing protected segments (`Windows`, `System32`, `WinSxS`, `DriverStore`, `$Recycle.Bin`, etc.).
 - **Scan Robustness**: Run scans on `Dispatchers.IO`, check `coroutineContext.ensureActive()` so scans can be cancelled, report throttled progress with a percentage, and cap traversal depth/visited entries to avoid stack overflows and multi-minute hangs.
+- **Helper Boundary**: Prefer the Rust helper for WUA and drive-wide cleanup work. It streams NDJSON events, is killed when the coroutine is cancelled, and must never require PowerShell. `WindowsCleanupScanner` is only a fallback for development builds without the helper binary.
 - **Mode Isolation**: `CleanupMode.LEFTOVER_APPDATA` scans app-data roots against installed app/driver tokens; `CleanupMode.EMPTY_FOLDERS` walks only the selected drive and never descends into protected system trees.
+
+### 7. Packaging & Native Helper Rules
+- **No PowerShell**: Windows-specific work must use direct native APIs, native executables, JNA, or the Rust helper. Do not reintroduce `powershell.exe` for WUA or filesystem operations.
+- **Helper Placement**: Build `tools/kmpwinget-helper` with Cargo and copy the binary into `build/appResources/windows/bin`. Compose only includes subdirectories named `common`, `windows`, `windows-x64`, etc.; do not place files directly at the resources root.
+- **Runtime Resolution**: Resolve the helper through `compose.application.resources.dir/bin` first, then development build paths. Keep `WindowsCleanupScanner` only as a development fallback.
+- **jlink Modules**: Keep `includeAllModules = false` and the explicit module list current. Re-run `suggestModules` or test `createDistributable` after adding libraries.
+- **JVM Flags**: Keep `-Xms64m`, `-Xmx768m`, `-XX:+UseG1GC`, and `-Dfile.encoding=UTF-8` in the packaged launcher.
+- **Signing**: Sign both the launcher and the helper binary in release builds. Never sign or ship an unsigned helper.
+- **CI Toolchain**: GitHub Actions must install a Rust toolchain before Gradle packaging. Local builds without MSVC use `-PrustToolchain=stable-x86_64-pc-windows-gnu` with MinGW.

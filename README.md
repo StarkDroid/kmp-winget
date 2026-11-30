@@ -55,8 +55,9 @@ graph TD
 ```
 
 - **Domain Layer**: Clean business entities (`Package`, `DriverPackage`, `CleanupItem`, `PackageFilter`, `SystemStats`, `OperationResult`), domain services (`VersionComparator`, `PackageDeduplicator`), and use cases (`GetPackagesUseCase`, `UpgradePackageUseCase`, `UninstallPackageUseCase`, `BatchOperationUseCase`, `SystemToolsUseCase`, `GetDriversUseCase`, `UpdateDriverUseCase`, `CleanupUseCase`).
-- **Data Layer**: Direct process executor (`WinGetExecutor`), positional column parser (`WinGetParser`), JNA Win32 Registry scanner (`WindowsRegistryScanner`), Driver Store scanner (`WindowsDriverStoreScanner`), Windows Update Agent driver scanner (`WindowsUpdateDriverScanner`), cleanup filesystem scanner (`WindowsCleanupScanner`), and repositories with cache-first emissions.
-- **Platform Layer**: Native Windows integrations (`WindowsNativeBridge` for DWM theming, `WindowsIconLoader`, `WindowsDriverUpdateInstaller` for elevated WUA driver installs, `WindowsFileActions` for Explorer reveal and Recycle Bin moves).
+- **Data Layer**: Direct process executor (`WinGetExecutor`), positional column parser (`WinGetParser`), JNA Win32 Registry scanner (`WindowsRegistryScanner`), Driver Store scanner (`WindowsDriverStoreScanner`), Windows Update Agent bridge (`WindowsUpdateDriverScanner` + Rust helper), cleanup scanner bridge (`WindowsCleanupHelper` + Rust helper), and repositories with cache-first emissions.
+- **Platform Layer**: Native Windows integrations (`WindowsNativeBridge` for DWM theming, `WindowsIconLoader`, `WindowsHelper` for the Rust sidecar, `WindowsDriverUpdateInstaller` for elevated WUA driver installs, `WindowsFileActions` for Explorer reveal and Recycle Bin moves).
+- **Native Helper**: A small Rust binary (`tools/kmpwinget-helper`) owns WUA COM calls and the drive-wide cleanup scanner. It streams JSON events, self-elevates for driver installs, and replaces the previous PowerShell dependency.
 - **Presentation Layer**: Compose Multiplatform Desktop with Material 3 Islands theme, glowing tab underglow, and reactive ViewModel state flows.
 - **Dependency Injection**: Koin 4.2.2 (`koin-compose-viewmodel`).
 
@@ -77,6 +78,7 @@ WinGet is an application package manager and does not publish a driver catalog. 
 - Windows 10 (version 1809+) or Windows 11.
 - [WinGet (Windows Package Manager CLI)](https://learn.microsoft.com/en-us/windows/package-manager/winget/) (pre-installed on modern Windows 10/11).
 - JDK 17+.
+- Rust stable toolchain with a Windows linker (Visual Studio Build Tools or the `stable-x86_64-pc-windows-gnu` toolchain). The Gradle build compiles the native helper automatically.
 
 ### Run Locally
 
@@ -87,6 +89,9 @@ cd kmp-winget
 
 # Run the desktop application
 ./gradlew run
+
+# Without Visual Studio Build Tools, use the GNU Rust toolchain + MinGW:
+# ./gradlew run -PrustToolchain=stable-x86_64-pc-windows-gnu
 ```
 
 ### Build Distribution (.exe / .msi)
