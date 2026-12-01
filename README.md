@@ -24,8 +24,8 @@ A modern, high-performance Windows package manager built with **Kotlin Multiplat
 
 ## ✨ Modern Features & Highlights
 
-- 🏝️ **"Islands" Theme Layout**: Structured into clean, elevated Island containers (Header Island, Nav & Controls Island, Main Table Island, System Tools Island) rather than repetitive individual card boxes.
-- ✨ **Luminous Tab Underglow**: Selected navigation tabs feature a soft, aesthetic neon underglow beam with dynamic status indicators.
+- 🏝️ **"Islands" Theme Layout**: Structured into clean, floating Island containers (Header Island, Nav & Controls Island, Main Table Island, System Tools Island) with layered surfaces, soft shadows, and a restrained indigo accent instead of per-category color noise.
+- ✨ **Sliding Tab Underglow**: The selected navigation tab is highlighted by a single pill indicator that glides smoothly between tabs and keeps the soft underglow beam.
 - ⚡ **High-Performance Direct Process Engine**: Direct non-blocking WinGet CLI execution with streamable output logs and a JNA Win32 Registry scanner for instantaneous initial load times (<30ms).
 - 🔄 **Local & Non-WinGet App Updates**: Intelligent semantic version comparator and WinGet catalog resolver that automatically detects and triggers updates for apps installed via EXE, MSI, or Add/Remove Programs.
 - 🧩 **Driver Store Management**: Enumerates installed driver packages with `pnputil`, groups them by device class, and removes obsolete driver packages on demand.
@@ -125,7 +125,7 @@ cd kmp-winget
 - **Native Windows Interop**: JNA 5.19.1 (`jna`, `jna-platform`; Win32 `dwmapi`, `Advapi32`, `IPHlpAPI`)
 - **Dependency Injection**: Koin 4.2.2 (`koin-compose-viewmodel`)
 - **State & Async**: Kotlin Coroutines 1.11.0 & StateFlow
-- **Design System**: Material Design 3 with Islands Layout & Luminous Tab Underglow
+- **Design System**: Material Design 3 with a floating Islands Layout, single indigo accent, sliding tab underglow, and bounded large-screen UI scaling (1.0x–1.15x)
 
 ---
 

@@ -163,9 +163,11 @@ scripts/
 
 ### 5. UI/UX Design System
 - **Islands Theme**: Follow the unified Islands layout where UI sections are grouped into distinct elevated containers (`islandContainer`), rather than wrapping each table row in an individual card.
+- **Restrained Palette**: Use neutral surfaces plus a single indigo accent. Status color appears only for real semantics (update available, danger, cleanup safety dot); metadata such as source, category, and driver class stays neutral text instead of colored pills. Do not add decorative accents or per-category hues.
+- **Large-Screen Scaling**: The app shell wraps content in `ResponsiveAppTheme`, which scales `LocalDensity` by window width so fonts, icons, spacing, and controls grow together on large monitors. Scaling is clamped between 1.0x (at 1000dp and below) and 1.15x (at 1800dp and above); never remove those bounds. Keep new UI in dp/sp (never raw pixels) so it scales automatically, and verify at 720x560, 960x800, and 1920x1080.
 - **Tab Underglow**: Navigation tabs must maintain the luminous underglow beam (`Modifier.tabUnderglow`) when active.
 - **Defensive Dialogs**: Always wrap dialog composables in explicit boolean/state checks in `MainScreen.kt` to prevent accidental uninitialized renders.
-- **Responsive Tabs**: Below 700dp of available width, the navigation tab strip must stay on one line by hiding labels while keeping icons and count badges. Do not allow tab counts to wrap or the strip to become two rows.
+- **Responsive Tabs**: Below 700dp of available width, the navigation tab strip must stay on one line by hiding labels while keeping icons. Do not allow the strip to wrap into two rows; tabs should not display count badges.
 
 ### 6. Cleanup Safety Rules
 - **Never Delete Permanently**: Cleanup actions must move items to the Recycle Bin via `WindowsFileActions.moveToTrash`. Do not bypass this with `File.deleteRecursively()`.

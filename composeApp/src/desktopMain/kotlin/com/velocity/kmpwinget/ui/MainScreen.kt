@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,7 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.velocity.kmpwinget.domain.model.NavigationTab
 import com.velocity.kmpwinget.domain.model.OperationResult
 import com.velocity.kmpwinget.theme.AppColors
-import com.velocity.kmpwinget.theme.AppTheme
+import com.velocity.kmpwinget.theme.ResponsiveAppTheme
 import com.velocity.kmpwinget.theme.ThemeState
 import com.velocity.kmpwinget.theme.islandContainer
 import com.velocity.kmpwinget.ui.components.*
@@ -54,7 +55,7 @@ fun MainScreen(
         }
     }
 
-    AppTheme(isDarkTheme = isDarkMode) {
+    ResponsiveAppTheme(isDarkTheme = isDarkMode) {
         // Operation Progress & Live Logs Modal Dialog (Used for single foreground actions)
         if (uiState.operationResult !is OperationResult.Idle) {
             OperationDialog(
@@ -132,17 +133,24 @@ fun MainScreen(
             )
         }
 
-        // Main Background Canvas
+        // Main Background Canvas with a soft vertical wash so islands read as floating
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            if (isDarkMode) AppColors.canvasTopDark else AppColors.canvasTopLight,
+                            if (isDarkMode) AppColors.canvasBottomDark else AppColors.canvasBottomLight
+                        )
+                    )
+                )
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Island 1: App Header Island
                 AppHeaderIsland(
@@ -155,10 +163,6 @@ fun MainScreen(
                 // Island 2: Navigation & Controls Island (Tabs with Luminous Underglow + Search/Filters)
                 NavControlsIsland(
                     activeTab = uiState.activeTab,
-                    totalInstalled = uiState.totalInstalledCount,
-                    updatesAvailable = uiState.updatesCount,
-                    totalDrivers = uiState.totalDriversCount,
-                    cleanupCandidates = uiState.cleanup.badgeCount,
                     query = uiState.searchQuery,
                     onQueryChange = { viewModel.onIntent(MainUiIntent.UpdateSearchQuery(it)) },
                     sourceFilter = uiState.sourceFilter,
@@ -191,7 +195,6 @@ fun MainScreen(
                         }
                         NavigationTab.DRIVERS -> {
                             DriversIsland(
-                                drivers = uiState.drivers,
                                 displayedDrivers = uiState.displayedDrivers,
                                 selectedClass = uiState.driverClassFilter,
                                 searchQuery = uiState.searchQuery,
@@ -230,7 +233,7 @@ fun MainScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .islandContainer(shape = RoundedCornerShape(16.dp), isDarkMode = isDarkMode)
+                                    .islandContainer(shape = RoundedCornerShape(18.dp), isDarkMode = isDarkMode)
                             ) {
                                 Column(modifier = Modifier.fillMaxSize()) {
                                     // Table Column Header Row
@@ -253,7 +256,7 @@ fun MainScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .background(
-                                                        color = if (isDarkMode) AppColors.primaryContainerDark else AppColors.primaryContainerLight,
+                                                        color = if (isDarkMode) Color(0x14FFFFFF) else Color(0x0D000000),
                                                         shape = RoundedCornerShape(10.dp)
                                                     )
                                                     .padding(horizontal = 6.dp, vertical = 2.dp)
@@ -261,9 +264,9 @@ fun MainScreen(
                                                 Text(
                                                     text = "${uiState.displayedPackages.size}",
                                                     style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontWeight = FontWeight.Bold,
+                                                        fontWeight = FontWeight.SemiBold,
                                                         fontSize = 11.sp,
-                                                        color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 )
                                             }
