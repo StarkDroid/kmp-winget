@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -38,19 +39,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * Islands Theme Container Modifier.
  * Groups UI sections into beautiful elevated "Islands" with clean borders and subtle shadows.
  */
 fun Modifier.islandContainer(
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape = RoundedCornerShape(18.dp),
     isDarkMode: Boolean = false,
-    elevation: Dp = 2.dp
+    elevation: Dp = 3.dp
 ): Modifier = composed {
-    val bg = if (isDarkMode) AppColors.islandSurfaceDark else AppColors.islandSurfaceLight
+    val top = if (isDarkMode) AppColors.islandSurfaceTopDark else AppColors.islandSurfaceTopLight
+    val bottom = if (isDarkMode) AppColors.islandSurfaceBottomDark else AppColors.islandSurfaceBottomLight
     val strokeColor = if (isDarkMode) AppColors.islandStrokeDark else AppColors.islandStrokeLight
-    val shadowColor = if (isDarkMode) Color.Black.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.05f)
+    val highlight = if (isDarkMode) AppColors.islandHighlightDark else AppColors.islandHighlightLight
+    val shadowColor = if (isDarkMode) Color.Black.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.10f)
 
     this
         .shadow(
@@ -61,8 +65,20 @@ fun Modifier.islandContainer(
             spotColor = shadowColor
         )
         .clip(shape)
-        .background(bg)
+        .background(Brush.verticalGradient(listOf(top, bottom)))
         .border(1.dp, strokeColor, shape)
+        .drawWithContent {
+            drawContent()
+            val inset = 22.dp.toPx()
+            if (size.width > inset * 2f) {
+                drawLine(
+                    color = highlight,
+                    start = Offset(inset, 0.75.dp.toPx()),
+                    end = Offset(size.width - inset, 0.75.dp.toPx()),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+        }
 }
 
 /**
@@ -273,53 +289,26 @@ fun UpdateUnderglowButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val offsetY by animateDpAsState(
-        targetValue = if (isHovered) (-2).dp else 0.dp,
-        animationSpec = tween(150),
-        label = "updateBtnOffset"
-    )
-
-    val glowColor = if (isDarkMode) AppColors.glowAccentDark else AppColors.primaryLight
+    val accent = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
     val shape = RoundedCornerShape(8.dp)
-
-    val defaultBg = if (isDarkMode) Color(0x1F9D8CFF) else Color(0x145B4DFF)
-    val hoverBg = if (isDarkMode) Color(0x359D8CFF) else Color(0x245B4DFF)
-    val animatedBg by animateColorAsState(
-        targetValue = if (isHovered) hoverBg else defaultBg,
-        animationSpec = tween(150),
-        label = "updateBtnBg"
+    val background by animateColorAsState(
+        targetValue = accent.copy(alpha = if (isHovered) 0.16f else 0.09f),
+        animationSpec = tween(120),
+        label = "updateButtonBg"
     )
-
-    val strokeColor = if (isDarkMode) {
-        if (isHovered) Color(0x669D8CFF) else Color(0x339D8CFF)
-    } else {
-        if (isHovered) Color(0x555B4DFF) else Color(0x265B4DFF)
-    }
-    val animatedStroke by animateColorAsState(
-        targetValue = strokeColor,
-        animationSpec = tween(150),
-        label = "updateBtnStroke"
-    )
-
-    val contentColor = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
 
     Box(
         modifier = modifier
-            .offset(y = offsetY)
             .clip(shape)
-            .background(animatedBg)
-            .border(1.dp, animatedStroke, shape)
-            .buttonUnderglow(
-                isDarkMode = isDarkMode,
-                glowColor = glowColor,
-                isHovered = isHovered
-            )
+            .background(background)
+            .border(1.dp, accent.copy(alpha = 0.22f), shape)
+            .hoverable(interactionSource)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -331,24 +320,22 @@ fun UpdateUnderglowButton(
                     imageVector = icon,
                     contentDescription = text,
                     modifier = Modifier.size(15.dp),
-                    tint = contentColor
+                    tint = accent
                 )
                 Spacer(Modifier.width(6.dp))
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = contentColor
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.5.sp,
+                    color = accent
                 )
             )
         }
     }
 }
 
-/**
- * Luminous underglow action button for Delete/Uninstall actions.
- */
 @Composable
 fun DeleteUnderglowButton(
     onClick: () -> Unit,
@@ -358,55 +345,27 @@ fun DeleteUnderglowButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val offsetY by animateDpAsState(
-        targetValue = if (isHovered) (-2).dp else 0.dp,
-        animationSpec = tween(150),
-        label = "deleteBtnOffset"
-    )
-
-    val glowColor = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
+    val danger = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
     val shape = RoundedCornerShape(8.dp)
-
-    val defaultBg = if (isDarkMode) Color(0x1CFF8383) else Color(0x12DC2626)
-    val hoverBg = if (isDarkMode) Color(0x35FF8383) else Color(0x22DC2626)
-    val animatedBg by animateColorAsState(
-        targetValue = if (isHovered) hoverBg else defaultBg,
-        animationSpec = tween(150),
-        label = "deleteBtnBg"
+    val background by animateColorAsState(
+        targetValue = danger.copy(alpha = if (isHovered) 0.12f else 0f),
+        animationSpec = tween(120),
+        label = "deleteButtonBg"
     )
-
-    val strokeColor = if (isDarkMode) {
-        if (isHovered) Color(0x66FF8383) else Color(0x33FF8383)
-    } else {
-        if (isHovered) Color(0x55DC2626) else Color(0x26DC2626)
-    }
-    val animatedStroke by animateColorAsState(
-        targetValue = strokeColor,
-        animationSpec = tween(150),
-        label = "deleteBtnStroke"
-    )
-
-    val contentColor = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
 
     Box(
         modifier = modifier
-            .offset(y = offsetY)
             .clip(shape)
-            .background(animatedBg)
-            .border(1.dp, animatedStroke, shape)
-            .buttonUnderglow(
-                isDarkMode = isDarkMode,
-                glowColor = glowColor,
-                isHovered = isHovered
-            )
+            .background(background)
+            .hoverable(interactionSource)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             )
             .padding(
-                if (text != null) PaddingValues(horizontal = 12.dp, vertical = 7.dp)
-                else PaddingValues(7.dp)
+                if (text != null) PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                else PaddingValues(8.dp)
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -418,15 +377,16 @@ fun DeleteUnderglowButton(
                 imageVector = Icons.TwoTone.Delete,
                 contentDescription = text ?: "Uninstall",
                 modifier = Modifier.size(15.dp),
-                tint = contentColor
+                tint = danger
             )
             if (text != null) {
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = text,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = contentColor
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.5.sp,
+                        color = danger
                     )
                 )
             }

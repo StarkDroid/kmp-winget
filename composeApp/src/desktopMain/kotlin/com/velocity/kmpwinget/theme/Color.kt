@@ -3,64 +3,73 @@ package com.velocity.kmpwinget.theme
 import androidx.compose.ui.graphics.Color
 
 object AppColors {
-    // Primary Brand Accents
-    val primaryLight = Color(0xFF5B4DFF)
-    val primaryDark = Color(0xFF9D8CFF)
-    val primaryContainerLight = Color(0xFFEDE9FE)
-    val primaryContainerDark = Color(0xFF2E245E)
+    // Single restrained indigo accent
+    val primaryLight = Color(0xFF4F46E5)
+    val primaryDark = Color(0xFFA5B4FC)
+    val primaryContainerLight = Color(0xFFEEF2FF)
+    val primaryContainerDark = Color(0xFF1E1B4B)
 
-    // Glowing Accent for Selected Tabs & Badges
-    val glowAccentLight = Color(0xFF7C3AED)
-    val glowAccentDark = Color(0xFFA78BFA)
+    // Glowing accent for selected tabs
+    val glowAccentLight = Color(0xFF6366F1)
+    val glowAccentDark = Color(0xFF818CF8)
 
-    // Canvas Backgrounds
-    val canvasBackgroundLight = Color(0xFFF1F3F8)
-    val canvasBackgroundDark = Color(0xFF0C0C0F)
+    // Neutral canvas and surfaces
+    val canvasBackgroundLight = Color(0xFFECEEF2)
+    val canvasBackgroundDark = Color(0xFF060608)
+    val canvasTopLight = Color(0xFFF5F6F9)
+    val canvasBottomLight = Color(0xFFE7EAF0)
+    val canvasTopDark = Color(0xFF0B0B0F)
+    val canvasBottomDark = Color(0xFF050507)
 
-    // Island Container Surfaces
     val islandSurfaceLight = Color(0xFFFFFFFF)
-    val islandSurfaceDark = Color(0xFF15151A)
-    val islandStrokeLight = Color(0x14000000)
-    val islandStrokeDark = Color(0x22FFFFFF)
+    val islandSurfaceDark = Color(0xFF141418)
+    val islandSurfaceTopLight = Color(0xFFFFFFFF)
+    val islandSurfaceBottomLight = Color(0xFFF8F9FB)
+    val islandSurfaceTopDark = Color(0xFF1A1A20)
+    val islandSurfaceBottomDark = Color(0xFF121216)
+    val islandHighlightLight = Color(0xCCFFFFFF)
+    val islandHighlightDark = Color(0x1FFFFFFF)
+    val islandStrokeLight = Color(0xFFE1E4EA)
+    val islandStrokeDark = Color(0xFF27272F)
 
-    // Table Rows
-    val rowHoverLight = Color(0x08000000)
+    // Table rows
+    val rowHoverLight = Color(0x0A000000)
     val rowHoverDark = Color(0x14FFFFFF)
-    val rowSelectedLight = Color(0x145B4DFF)
-    val rowSelectedDark = Color(0x269D8CFF)
-    val rowDividerLight = Color(0x0D000000)
-    val rowDividerDark = Color(0x14FFFFFF)
+    val rowSelectedLight = Color(0x144F46E5)
+    val rowSelectedDark = Color(0x26A5B4FC)
+    val rowDividerLight = Color(0xFFEFEFF2)
+    val rowDividerDark = Color(0xFF1F1F24)
 
-    // Status Colors
-    val upgradeAvailableLight = Color(0xFF157047)
-    val upgradeAvailableDark = Color(0xFF34D399)
-    val upgradeBadgeBgLight = Color(0xFFECFDF5)
-    val upgradeBadgeBgDark = Color(0xFF064E3B)
-    val upgradeGlow = Color(0xFF10B981)
+    // Semantic status only
+    val upgradeAvailableLight = Color(0xFF15803D)
+    val upgradeAvailableDark = Color(0xFF4ADE80)
+    val upgradeBadgeBgLight = Color(0xFFF0FDF4)
+    val upgradeBadgeBgDark = Color(0xFF052E16)
+    val upgradeGlow = Color(0xFF22C55E)
 
-    val deleteButton = Color(0xFFFF8383)
+    val deleteButton = Color(0xFFEF4444)
     val dangerRedLight = Color(0xFFDC2626)
     val dangerRedDark = Color(0xFFF87171)
     val dangerBadgeBgLight = Color(0xFFFEF2F2)
     val dangerBadgeBgDark = Color(0xFF450A0A)
 
-    val headerWingetTextColorLight = Color(0xFF0A5EB0)
-    val headerWingetTextColorDark = Color(0xFF38BDF8)
-    val switchCheckedTrackColor = Color(0xFF10B981)
+    val headerWingetTextColorLight = Color(0xFF4F46E5)
+    val headerWingetTextColorDark = Color(0xFFA5B4FC)
+    val switchCheckedTrackColor = Color(0xFF4F46E5)
 
-    // Badges
-    val badgeWingetLight = Color(0xFF0284C7)
-    val badgeWingetDark = Color(0xFF38BDF8)
-    val badgeWingetBgLight = Color(0xFFE0F2FE)
-    val badgeWingetBgDark = Color(0xFF0C4A6E)
+    // Neutral metadata badges
+    val badgeWingetLight = Color(0xFF52525B)
+    val badgeWingetDark = Color(0xFFA1A1AA)
+    val badgeWingetBgLight = Color(0xFFF4F4F5)
+    val badgeWingetBgDark = Color(0xFF1C1C20)
 
-    val badgeStoreLight = Color(0xFF9333EA)
-    val badgeStoreDark = Color(0xFFC084FC)
-    val badgeStoreBgLight = Color(0xFFF3E8FF)
-    val badgeStoreBgDark = Color(0xFF3B0764)
+    val badgeStoreLight = Color(0xFF52525B)
+    val badgeStoreDark = Color(0xFFA1A1AA)
+    val badgeStoreBgLight = Color(0xFFF4F4F5)
+    val badgeStoreBgDark = Color(0xFF1C1C20)
 
-    val badgeLocalLight = Color(0xFF6B7280)
-    val badgeLocalDark = Color(0xFF9CA3AF)
-    val badgeLocalBgLight = Color(0xFFF3F4F6)
-    val badgeLocalBgDark = Color(0xFF1F2937)
+    val badgeLocalLight = Color(0xFF71717A)
+    val badgeLocalDark = Color(0xFFA1A1AA)
+    val badgeLocalBgLight = Color(0xFFF4F4F5)
+    val badgeLocalBgDark = Color(0xFF1C1C20)
 }
