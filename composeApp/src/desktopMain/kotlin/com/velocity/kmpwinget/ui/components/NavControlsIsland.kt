@@ -80,7 +80,46 @@ fun NavControlsIsland(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Row 1: Navigation Tabs with Aesthetic Luminous Underglow
-        Row(
+        val tabs = listOf(
+            NavTabSpec(
+                title = "All Apps",
+                count = totalInstalled,
+                icon = Icons.TwoTone.Apps,
+                isSelected = activeTab == NavigationTab.ALL_PACKAGES,
+                onClick = { onTabSelected(NavigationTab.ALL_PACKAGES) }
+            ),
+            NavTabSpec(
+                title = "Updates",
+                count = updatesAvailable,
+                icon = Icons.TwoTone.SystemUpdateAlt,
+                isSelected = activeTab == NavigationTab.UPGRADES_AVAILABLE,
+                isHighlight = updatesAvailable > 0,
+                onClick = { onTabSelected(NavigationTab.UPGRADES_AVAILABLE) }
+            ),
+            NavTabSpec(
+                title = "Drivers",
+                count = totalDrivers,
+                icon = Icons.TwoTone.Memory,
+                isSelected = activeTab == NavigationTab.DRIVERS,
+                onClick = { onTabSelected(NavigationTab.DRIVERS) }
+            ),
+            NavTabSpec(
+                title = "Cleanup",
+                count = cleanupCandidates,
+                icon = Icons.TwoTone.CleaningServices,
+                isSelected = activeTab == NavigationTab.CLEANUP,
+                onClick = { onTabSelected(NavigationTab.CLEANUP) }
+            ),
+            NavTabSpec(
+                title = "System",
+                count = null,
+                icon = Icons.TwoTone.Build,
+                isSelected = activeTab == NavigationTab.SYSTEM_TOOLS,
+                onClick = { onTabSelected(NavigationTab.SYSTEM_TOOLS) }
+            )
+        )
+
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
@@ -92,59 +131,19 @@ fun NavControlsIsland(
                     if (isDarkMode) Color(0x1FFFFFFF) else Color(0x0F000000),
                     RoundedCornerShape(12.dp)
                 )
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(3.dp)
         ) {
-            GlowingNavTabItem(
-                modifier = Modifier.weight(1f),
-                title = "All Apps",
-                count = totalInstalled,
-                icon = Icons.TwoTone.Apps,
-                isSelected = activeTab == NavigationTab.ALL_PACKAGES,
-                isDarkMode = isDarkMode,
-                onClick = { onTabSelected(NavigationTab.ALL_PACKAGES) }
-            )
-
-            GlowingNavTabItem(
-                modifier = Modifier.weight(1f),
-                title = "Updates",
-                count = updatesAvailable,
-                icon = Icons.TwoTone.SystemUpdateAlt,
-                isSelected = activeTab == NavigationTab.UPGRADES_AVAILABLE,
-                isDarkMode = isDarkMode,
-                isHighlight = updatesAvailable > 0,
-                onClick = { onTabSelected(NavigationTab.UPGRADES_AVAILABLE) }
-            )
-
-            GlowingNavTabItem(
-                modifier = Modifier.weight(1f),
-                title = "Drivers",
-                count = totalDrivers,
-                icon = Icons.TwoTone.Memory,
-                isSelected = activeTab == NavigationTab.DRIVERS,
-                isDarkMode = isDarkMode,
-                onClick = { onTabSelected(NavigationTab.DRIVERS) }
-            )
-
-            GlowingNavTabItem(
-                modifier = Modifier.weight(1f),
-                title = "Cleanup",
-                count = cleanupCandidates,
-                icon = Icons.TwoTone.CleaningServices,
-                isSelected = activeTab == NavigationTab.CLEANUP,
-                isDarkMode = isDarkMode,
-                onClick = { onTabSelected(NavigationTab.CLEANUP) }
-            )
-
-            GlowingNavTabItem(
-                modifier = Modifier.weight(1f),
-                title = "System",
-                count = null,
-                icon = Icons.TwoTone.Build,
-                isSelected = activeTab == NavigationTab.SYSTEM_TOOLS,
-                isDarkMode = isDarkMode,
-                onClick = { onTabSelected(NavigationTab.SYSTEM_TOOLS) }
-            )
+            val compactTabs = maxWidth < 700.dp
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                tabs.forEach { tab ->
+                    NavTabItem(
+                        tab = tab,
+                        isDarkMode = isDarkMode,
+                        modifier = Modifier.weight(1f),
+                        showLabel = !compactTabs
+                    )
+                }
+            }
         }
 
         // Row 2: Search Box & Controls Bar (Only for Package Lists)
@@ -414,6 +413,35 @@ fun NavControlsIsland(
     }
 }
 
+private data class NavTabSpec(
+    val title: String,
+    val count: Int?,
+    val icon: ImageVector,
+    val isSelected: Boolean,
+    val isHighlight: Boolean = false,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun NavTabItem(
+    tab: NavTabSpec,
+    isDarkMode: Boolean,
+    modifier: Modifier = Modifier,
+    showLabel: Boolean = true
+) {
+    GlowingNavTabItem(
+        modifier = modifier,
+        title = tab.title,
+        count = tab.count,
+        icon = tab.icon,
+        isSelected = tab.isSelected,
+        isDarkMode = isDarkMode,
+        isHighlight = tab.isHighlight,
+        showLabel = showLabel,
+        onClick = tab.onClick
+    )
+}
+
 @Composable
 private fun GlowingNavTabItem(
     modifier: Modifier = Modifier,
@@ -423,6 +451,7 @@ private fun GlowingNavTabItem(
     isSelected: Boolean,
     isDarkMode: Boolean,
     isHighlight: Boolean = false,
+    showLabel: Boolean = true,
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -471,7 +500,10 @@ private fun GlowingNavTabItem(
                 indication = null,
                 onClick = onClick
             )
-            .padding(vertical = 9.dp, horizontal = 14.dp),
+            .padding(
+                vertical = 9.dp,
+                horizontal = if (showLabel) 14.dp else 10.dp
+            ),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -485,18 +517,21 @@ private fun GlowingNavTabItem(
                 tint = textColor
             )
 
-            Spacer(Modifier.width(8.dp))
+            if (showLabel) {
+                Spacer(Modifier.width(8.dp))
 
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = textColor
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = textColor
+                    ),
+                    maxLines = 1
                 )
-            )
+            }
 
             if (count != null) {
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(if (showLabel) 8.dp else 6.dp))
 
                 val badgeBg = when {
                     isHighlight -> if (isDarkMode) AppColors.upgradeBadgeBgDark else AppColors.upgradeBadgeBgLight

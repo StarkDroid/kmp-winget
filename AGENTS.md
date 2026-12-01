@@ -165,6 +165,7 @@ scripts/
 - **Islands Theme**: Follow the unified Islands layout where UI sections are grouped into distinct elevated containers (`islandContainer`), rather than wrapping each table row in an individual card.
 - **Tab Underglow**: Navigation tabs must maintain the luminous underglow beam (`Modifier.tabUnderglow`) when active.
 - **Defensive Dialogs**: Always wrap dialog composables in explicit boolean/state checks in `MainScreen.kt` to prevent accidental uninitialized renders.
+- **Responsive Tabs**: Below 700dp of available width, the navigation tab strip must stay on one line by hiding labels while keeping icons and count badges. Do not allow tab counts to wrap or the strip to become two rows.
 
 ### 6. Cleanup Safety Rules
 - **Never Delete Permanently**: Cleanup actions must move items to the Recycle Bin via `WindowsFileActions.moveToTrash`. Do not bypass this with `File.deleteRecursively()`.
