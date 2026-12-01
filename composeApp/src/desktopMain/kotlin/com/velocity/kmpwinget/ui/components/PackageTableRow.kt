@@ -58,7 +58,7 @@ fun PackageTableRow(
     }
 
     val initial = pkg.name.firstOrNull()?.uppercaseChar()?.toString() ?: "P"
-    val avatarGradient = getAvatarGradient(pkg.name)
+    val avatarGradient = getAvatarGradient()
 
     val rowBg = when {
         isSelected -> if (isDarkMode) AppColors.rowSelectedDark else AppColors.rowSelectedLight
@@ -168,29 +168,19 @@ fun PackageTableRow(
                         )
                     }
 
-                    // Source Tag Badge
-                    SourceBadge(source = pkg.source, isDarkMode = isDarkMode)
+                    // Source label
+                    SourceBadge(source = pkg.source)
 
-                    // Update Ready Indicator Pill
+                    // Update indicator
                     if (pkg.hasUpdate) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(
-                                    if (isDarkMode) AppColors.upgradeBadgeBgDark else AppColors.upgradeBadgeBgLight
-                                )
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "Update Ready",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 9.5.sp,
-                                    color = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight,
-                                    lineHeight = 12.sp
-                                )
+                        Text(
+                            text = "Update ready",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 10.sp,
+                                color = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
                             )
-                        }
+                        )
                     }
 
                     if (!pkg.estimatedSize.isNullOrBlank()) {
@@ -291,51 +281,22 @@ fun PackageTableRow(
 }
 
 @Composable
-private fun SourceBadge(source: PackageSource, isDarkMode: Boolean) {
-    val (bg, textColor) = when (source) {
-        PackageSource.WINGET -> Pair(
-            if (isDarkMode) AppColors.badgeWingetBgDark else AppColors.badgeWingetBgLight,
-            if (isDarkMode) AppColors.badgeWingetDark else AppColors.badgeWingetLight
+private fun SourceBadge(source: PackageSource) {
+    Text(
+        text = source.displayName,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
         )
-        PackageSource.MSSTORE -> Pair(
-            if (isDarkMode) AppColors.badgeStoreBgDark else AppColors.badgeStoreBgLight,
-            if (isDarkMode) AppColors.badgeStoreDark else AppColors.badgeStoreLight
-        )
-        PackageSource.LOCAL, PackageSource.UNKNOWN -> Pair(
-            if (isDarkMode) AppColors.badgeLocalBgDark else AppColors.badgeLocalBgLight,
-            if (isDarkMode) AppColors.badgeLocalDark else AppColors.badgeLocalLight
-        )
-    }
-
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(bg)
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    ) {
-        Text(
-            text = source.displayName,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = textColor,
-                lineHeight = 12.sp
-            )
-        )
-    }
+    )
 }
 
-private fun getAvatarGradient(name: String): Brush {
-    val hash = kotlin.math.abs(name.hashCode())
-    val palettes = listOf(
-        listOf(Color(0xFF6366F1), Color(0xFF4338CA)),
-        listOf(Color(0xFF10B981), Color(0xFF047857)),
-        listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9)),
-        listOf(Color(0xFFF97316), Color(0xFFC2410C)),
-        listOf(Color(0xFF06B6D4), Color(0xFF0E7490)),
-        listOf(Color(0xFFEC4899), Color(0xFFBE185D)),
-        listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8))
+private fun getAvatarGradient(): Brush {
+    return Brush.linearGradient(
+        listOf(
+            Color(0xFF4F46E5),
+            Color(0xFF3730A3)
+        )
     )
-    val chosen = palettes[hash % palettes.size]
-    return Brush.linearGradient(chosen)
 }

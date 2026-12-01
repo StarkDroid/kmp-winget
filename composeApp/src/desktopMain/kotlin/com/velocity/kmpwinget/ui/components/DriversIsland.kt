@@ -39,10 +39,8 @@ import com.velocity.kmpwinget.theme.AppColors
 import com.velocity.kmpwinget.theme.islandContainer
 import com.velocity.kmpwinget.theme.subtleIslandControl
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DriversIsland(
-    drivers: List<DriverPackage>,
     displayedDrivers: List<DriverPackage>,
     selectedClass: DriverClass?,
     searchQuery: String,
@@ -73,7 +71,7 @@ fun DriversIsland(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .islandContainer(shape = RoundedCornerShape(16.dp), isDarkMode = isDarkMode)
+            .islandContainer(shape = RoundedCornerShape(18.dp), isDarkMode = isDarkMode)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Section 1: Island Controls Bar (Search, Filter Chips, Scan, Refresh)
@@ -294,42 +292,6 @@ fun DriversIsland(
                         )
                     }
                 }
-
-                // Quick Filter Chips (All, GPU, Network, Audio, Bluetooth, Chipset, Peripherals)
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    DriverChipItem(
-                        label = "All (${drivers.size})",
-                        isSelected = selectedClass == null,
-                        isDarkMode = isDarkMode,
-                        onClick = { onClassFilterChange(null) }
-                    )
-
-                    DriverClass.entries.forEach { driverClass ->
-                        val count = drivers.count { it.driverClass == driverClass }
-                        val label = when (driverClass) {
-                            DriverClass.DISPLAY -> "GPU / Display"
-                            DriverClass.NETWORK -> "Network"
-                            DriverClass.AUDIO -> "Audio"
-                            DriverClass.BLUETOOTH -> "Bluetooth"
-                            DriverClass.SYSTEM -> "Chipset"
-                            DriverClass.PERIPHERALS -> "Peripherals"
-                            DriverClass.OTHER -> "Other"
-                        }
-
-                        DriverChipItem(
-                            label = "$label ($count)",
-                            isSelected = selectedClass == driverClass,
-                            isDarkMode = isDarkMode,
-                            onClick = {
-                                onClassFilterChange(if (selectedClass == driverClass) null else driverClass)
-                            }
-                        )
-                    }
-                }
             }
 
             HorizontalDivider(
@@ -357,7 +319,7 @@ fun DriversIsland(
                     Box(
                         modifier = Modifier
                             .background(
-                                color = if (isDarkMode) AppColors.primaryContainerDark else AppColors.primaryContainerLight,
+                                color = if (isDarkMode) Color(0x14FFFFFF) else Color(0x0D000000),
                                 shape = RoundedCornerShape(10.dp)
                             )
                             .padding(horizontal = 6.dp, vertical = 2.dp)
@@ -365,9 +327,9 @@ fun DriversIsland(
                         Text(
                             text = "${displayedDrivers.size}",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 11.sp,
-                                color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
                     }
@@ -466,36 +428,5 @@ fun DriversIsland(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DriverChipItem(
-    label: String,
-    isSelected: Boolean,
-    isDarkMode: Boolean,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .subtleIslandControl(
-                shape = RoundedCornerShape(20.dp),
-                isDarkMode = isDarkMode,
-                selected = isSelected
-            )
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                fontSize = 11.sp,
-                color = if (isSelected) {
-                    if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
-                } else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        )
     }
 }

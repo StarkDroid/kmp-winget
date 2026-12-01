@@ -41,7 +41,7 @@ fun SystemToolsIsland(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .islandContainer(shape = RoundedCornerShape(16.dp), isDarkMode = isDarkMode)
+            .islandContainer(shape = RoundedCornerShape(18.dp), isDarkMode = isDarkMode)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
@@ -118,8 +118,7 @@ fun SystemToolsIsland(
                             icon = Icons.TwoTone.Memory,
                             progress = (telemetry.cpuUsagePercent / 100f).coerceIn(0.02f, 1f),
                             badgeText = telemetry.cpuTempEstimate?.let { "~${it}°C" },
-                            isDarkMode = isDarkMode,
-                            accentColor = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+                            isDarkMode = isDarkMode
                         )
                     }
 
@@ -133,8 +132,7 @@ fun SystemToolsIsland(
                             icon = Icons.TwoTone.Layers,
                             progress = (telemetry.ramUsagePercent / 100f).coerceIn(0.02f, 1f),
                             badgeText = "${telemetry.ramTotalGb.toInt()} GB Total",
-                            isDarkMode = isDarkMode,
-                            accentColor = Color(0xFF8B5CF6)
+                            isDarkMode = isDarkMode
                         )
                     }
                 }
@@ -169,8 +167,7 @@ fun SystemToolsIsland(
                                 0f
                             },
                             badgeText = telemetry.gpuTemperatureCelsius?.let { "${it}°C" },
-                            isDarkMode = isDarkMode,
-                            accentColor = Color(0xFF10B981)
+                            isDarkMode = isDarkMode
                         )
                     }
 
@@ -284,8 +281,7 @@ private fun StorageDriveCard(drive: DriveInfo, isDarkMode: Boolean) {
             Spacer(Modifier.height(10.dp))
 
             val progressColor = when {
-                drive.percentUsed > 90f -> if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
-                drive.percentUsed > 75f -> Color(0xFFF59E0B)
+                drive.percentUsed > 85f -> if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
                 else -> if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
             }
 
@@ -321,9 +317,9 @@ private fun TelemetryCard(
     icon: ImageVector,
     progress: Float,
     badgeText: String?,
-    isDarkMode: Boolean,
-    accentColor: Color
+    isDarkMode: Boolean
 ) {
+    val accentColor = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -357,15 +353,15 @@ private fun TelemetryCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(accentColor.copy(alpha = if (isDarkMode) 0.22f else 0.12f))
+                            .background(if (isDarkMode) Color(0x14FFFFFF) else Color(0x0A000000))
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = badgeText,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
                                 fontSize = 10.5.sp,
-                                color = accentColor
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
                     }
@@ -428,7 +424,7 @@ private fun NetworkSpeedCard(
     telemetry: LiveSystemTelemetry,
     isDarkMode: Boolean
 ) {
-    val accentColor = Color(0xFF0284C7)
+    val accentColor = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
 
     Box(
         modifier = Modifier
@@ -462,15 +458,15 @@ private fun NetworkSpeedCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(accentColor.copy(alpha = if (isDarkMode) 0.22f else 0.12f))
+                        .background(if (isDarkMode) Color(0x14FFFFFF) else Color(0x0A000000))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "Real-time",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 10.5.sp,
-                            color = accentColor
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )
                 }
@@ -489,7 +485,7 @@ private fun NetworkSpeedCard(
                         imageVector = Icons.TwoTone.ArrowDownward,
                         contentDescription = "Download",
                         modifier = Modifier.size(16.dp),
-                        tint = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
+                        tint = accentColor
                     )
                     Spacer(Modifier.width(4.dp))
                     Column {

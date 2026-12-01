@@ -8,6 +8,7 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.twotone.OpenInNew
@@ -248,33 +249,26 @@ private fun CleanupSafetyBadge(
     safety: CleanupSafety,
     isDarkMode: Boolean
 ) {
-    val (background, foreground) = when (safety) {
-        CleanupSafety.SAFE -> Pair(
-            if (isDarkMode) Color(0xFF064E3B) else Color(0xFFD1FAE5),
-            if (isDarkMode) Color(0xFF6EE7B7) else Color(0xFF059669)
-        )
-        CleanupSafety.RECENTLY_USED -> Pair(
-            if (isDarkMode) Color(0xFF78350F) else Color(0xFFFEF3C7),
-            if (isDarkMode) Color(0xFFFCD34D) else Color(0xFFB45309)
-        )
-        CleanupSafety.IN_USE -> Pair(
-            if (isDarkMode) AppColors.dangerBadgeBgDark else AppColors.dangerBadgeBgLight,
-            if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
-        )
+    val color = when (safety) {
+        CleanupSafety.SAFE -> if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
+        CleanupSafety.RECENTLY_USED -> if (isDarkMode) Color(0xFFFBBF24) else Color(0xFFB45309)
+        CleanupSafety.IN_USE -> if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
     }
 
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(background)
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(5.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(Modifier.width(6.dp))
         Text(
             text = safety.label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = foreground
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -287,34 +281,13 @@ private fun CleanupCategoryBadge(
     category: CleanupCategory,
     isDarkMode: Boolean
 ) {
-    val (background, foreground) = when (category) {
-        CleanupCategory.APP_DATA -> Pair(
-            if (isDarkMode) Color(0xFF1E3A8A) else Color(0xFFDBEAFE),
-            if (isDarkMode) Color(0xFF93C5FD) else Color(0xFF2563EB)
-        )
-        CleanupCategory.TEMP -> Pair(
-            if (isDarkMode) Color(0xFF7C2D12) else Color(0xFFFFEDD5),
-            if (isDarkMode) Color(0xFFFDBA74) else Color(0xFFEA580C)
-        )
-        CleanupCategory.EMPTY_FOLDER -> Pair(
-            if (isDarkMode) Color(0xFF064E3B) else Color(0xFFD1FAE5),
-            if (isDarkMode) Color(0xFF6EE7B7) else Color(0xFF059669)
-        )
-    }
-
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(background)
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    ) {
-        Text(
-            text = category.displayName,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = foreground
-            )
-        )
-    }
+    Text(
+        text = category.displayName,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        maxLines = 1
+    )
 }

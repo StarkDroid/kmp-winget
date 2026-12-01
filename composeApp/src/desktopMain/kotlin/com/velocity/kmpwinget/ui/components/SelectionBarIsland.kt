@@ -73,16 +73,14 @@ fun SelectionBarIsland(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(
-                            if (isDarkMode) AppColors.primaryContainerDark else AppColors.primaryContainerLight
-                        )
+                        .background(if (isDarkMode) Color(0x14FFFFFF) else Color(0x0A000000))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "$selectedCount selected",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     )
                 }

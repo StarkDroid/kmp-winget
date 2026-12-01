@@ -1127,16 +1127,7 @@ private fun copyToClipboard(text: String) {
 }
 
 private fun getAvatarGradient(name: String): Brush {
-    val hash = kotlin.math.abs(name.hashCode())
-    val palettes = listOf(
-        listOf(Color(0xFF6366F1), Color(0xFF4338CA)),
-        listOf(Color(0xFF10B981), Color(0xFF047857)),
-        listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9)),
-        listOf(Color(0xFFF97316), Color(0xFFC2410C)),
-        listOf(Color(0xFF06B6D4), Color(0xFF0E7490)),
-        listOf(Color(0xFFEC4899), Color(0xFFBE185D)),
-        listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8))
+    return Brush.linearGradient(
+        listOf(Color(0xFF4F46E5), Color(0xFF3730A3))
     )
-    val chosen = palettes[hash % palettes.size]
-    return Brush.linearGradient(chosen)
 }

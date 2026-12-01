@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -82,7 +83,7 @@ fun CleanupIsland(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .islandContainer(shape = RoundedCornerShape(16.dp), isDarkMode = isDarkMode)
+            .islandContainer(shape = RoundedCornerShape(18.dp), isDarkMode = isDarkMode)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             CleanupToolbar(
@@ -372,32 +373,29 @@ private fun CleanupSafetySummary(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        SafetyCountPill(
-            label = "Safe to Remove",
+        SafetyFilterToggle(
+            label = "Safe",
             count = safeCount,
-            background = if (isDarkMode) Color(0xFF064E3B) else Color(0xFFD1FAE5),
-            foreground = if (isDarkMode) Color(0xFF6EE7B7) else Color(0xFF059669),
+            dotColor = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight,
             selected = selectedSafety == CleanupSafety.SAFE,
             onClick = { onSafetyFilterChange(CleanupSafety.SAFE) }
         )
         if (recentlyUsedCount > 0 || selectedSafety == CleanupSafety.RECENTLY_USED) {
-            SafetyCountPill(
-                label = "Recently Used",
+            SafetyFilterToggle(
+                label = "Recently used",
                 count = recentlyUsedCount,
-                background = if (isDarkMode) Color(0xFF78350F) else Color(0xFFFEF3C7),
-                foreground = if (isDarkMode) Color(0xFFFCD34D) else Color(0xFFB45309),
+                dotColor = if (isDarkMode) Color(0xFFFBBF24) else Color(0xFFB45309),
                 selected = selectedSafety == CleanupSafety.RECENTLY_USED,
                 onClick = { onSafetyFilterChange(CleanupSafety.RECENTLY_USED) }
             )
         }
         if (inUseCount > 0 || selectedSafety == CleanupSafety.IN_USE) {
-            SafetyCountPill(
-                label = "In Use",
+            SafetyFilterToggle(
+                label = "In use",
                 count = inUseCount,
-                background = if (isDarkMode) AppColors.dangerBadgeBgDark else AppColors.dangerBadgeBgLight,
-                foreground = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight,
+                dotColor = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight,
                 selected = selectedSafety == CleanupSafety.IN_USE,
                 onClick = { onSafetyFilterChange(CleanupSafety.IN_USE) }
             )
@@ -410,13 +408,13 @@ private fun CleanupSafetySummary(
                 modifier = Modifier
                     .subtleIslandControl(shape = RoundedCornerShape(8.dp), isDarkMode = isDarkMode)
                     .clickable(onClick = onSelectSafe)
-                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
             ) {
                 Text(
                     text = "Select safe ($safeCount)",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 )
             }
@@ -425,43 +423,44 @@ private fun CleanupSafetySummary(
 }
 
 @Composable
-private fun SafetyCountPill(
+private fun SafetyFilterToggle(
     label: String,
     count: Int,
-    background: Color,
-    foreground: Color,
+    dotColor: Color,
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(6.dp)
+    val textColor = if (selected) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Row(
         modifier = Modifier
-            .clip(shape)
-            .background(if (selected) foreground.copy(alpha = 0.20f) else background)
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) foreground else Color.Transparent,
-                shape = shape
-            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(dotColor.copy(alpha = if (selected) 1f else 0.55f))
+        )
+        Spacer(Modifier.width(7.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 9.5.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                color = foreground
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = textColor
             )
         )
         Spacer(Modifier.width(5.dp))
         Text(
             text = "$count",
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = foreground
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
         )
     }

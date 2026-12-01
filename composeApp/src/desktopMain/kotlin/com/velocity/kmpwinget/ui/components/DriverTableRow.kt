@@ -3,6 +3,7 @@ package com.velocity.kmpwinget.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -35,6 +36,7 @@ import com.velocity.kmpwinget.domain.model.DriverPackage
 import com.velocity.kmpwinget.theme.AppColors
 import com.velocity.kmpwinget.theme.DeleteUnderglowButton
 import com.velocity.kmpwinget.theme.UpdateUnderglowButton
+import com.velocity.kmpwinget.theme.subtleIslandControl
 
 @Composable
 fun DriverTableRow(
@@ -122,26 +124,17 @@ fun DriverTableRow(
                     // Driver Class Badge
                     DriverClassBadge(driverClass = driver.driverClass, isDarkMode = isDarkMode)
 
-                    // Published Name Pill (e.g. oem12.inf)
+                    // Published Name (e.g. oem12.inf)
                     if (driver.publishedName.isNotBlank()) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(
-                                    if (isDarkMode) Color(0x1AFFFFFF) else Color(0x0C000000)
-                                )
-                                .padding(horizontal = 5.dp, vertical = 1.5.dp)
-                        ) {
-                            Text(
-                                text = driver.publishedName,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        Text(
+                            text = driver.publishedName,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
-                        }
+                        )
                     }
 
                     // Signer Name
@@ -220,12 +213,39 @@ fun DriverTableRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                UpdateUnderglowButton(
-                    text = if (driver.hasUpdate) "Update Driver" else "Scan / Update",
-                    onClick = onUpdate,
-                    isDarkMode = isDarkMode,
-                    icon = if (driver.hasUpdate) Icons.TwoTone.Download else Icons.TwoTone.Refresh
-                )
+                if (driver.hasUpdate) {
+                    UpdateUnderglowButton(
+                        text = "Update Driver",
+                        onClick = onUpdate,
+                        isDarkMode = isDarkMode,
+                        icon = Icons.TwoTone.Download
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .subtleIslandControl(shape = RoundedCornerShape(8.dp), isDarkMode = isDarkMode)
+                            .clickable(onClick = onUpdate)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.TwoTone.Refresh,
+                                contentDescription = "Scan for driver update",
+                                modifier = Modifier.size(15.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Scan",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            )
+                        }
+                    }
+                }
 
                 DeleteUnderglowButton(
                     onClick = onDelete,
@@ -243,83 +263,25 @@ fun DriverTableRow(
 
 @Composable
 private fun DriverClassBadge(driverClass: DriverClass, isDarkMode: Boolean) {
-    val (bg, textColor) = when (driverClass) {
-        DriverClass.DISPLAY -> Pair(
-            if (isDarkMode) Color(0xFF3B0764) else Color(0xFFF3E8FF),
-            if (isDarkMode) Color(0xFFC084FC) else Color(0xFF9333EA)
+    Text(
+        text = driverClass.displayName.substringBefore(" / "),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        DriverClass.NETWORK -> Pair(
-            if (isDarkMode) Color(0xFF064E3B) else Color(0xFFECFDF5),
-            if (isDarkMode) Color(0xFF34D399) else Color(0xFF059669)
-        )
-        DriverClass.AUDIO -> Pair(
-            if (isDarkMode) Color(0xFF4C0519) else Color(0xFFFFE4E6),
-            if (isDarkMode) Color(0xFFFB7185) else Color(0xFFE11D48)
-        )
-        DriverClass.BLUETOOTH -> Pair(
-            if (isDarkMode) Color(0xFF0C4A6E) else Color(0xFFE0F2FE),
-            if (isDarkMode) Color(0xFF38BDF8) else Color(0xFF0284C7)
-        )
-        DriverClass.SYSTEM -> Pair(
-            if (isDarkMode) Color(0xFF451A03) else Color(0xFFFEF3C7),
-            if (isDarkMode) Color(0xFFFBBF24) else Color(0xFFD97706)
-        )
-        DriverClass.PERIPHERALS -> Pair(
-            if (isDarkMode) Color(0xFF164E63) else Color(0xFFCFFAFE),
-            if (isDarkMode) Color(0xFF22D3EE) else Color(0xFF0891B2)
-        )
-        DriverClass.OTHER -> Pair(
-            if (isDarkMode) Color(0xFF1F2937) else Color(0xFFF3F4F6),
-            if (isDarkMode) Color(0xFF9CA3AF) else Color(0xFF6B7280)
-        )
-    }
-
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(bg)
-            .padding(horizontal = 5.dp, vertical = 1.5.dp)
-    ) {
-        Text(
-            text = driverClass.displayName.substringBefore(" / "),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = textColor
-            )
-        )
-    }
+    )
 }
 
 private fun getDriverCategoryVisuals(driverClass: DriverClass): Pair<ImageVector, Brush> {
+    val neutral = Brush.linearGradient(listOf(Color(0xFF4F46E5), Color(0xFF3730A3)))
     return when (driverClass) {
-        DriverClass.DISPLAY -> Pair(
-            Icons.TwoTone.Monitor,
-            Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9)))
-        )
-        DriverClass.NETWORK -> Pair(
-            Icons.TwoTone.Wifi,
-            Brush.linearGradient(listOf(Color(0xFF10B981), Color(0xFF047857)))
-        )
-        DriverClass.AUDIO -> Pair(
-            Icons.AutoMirrored.TwoTone.VolumeUp,
-            Brush.linearGradient(listOf(Color(0xFFEC4899), Color(0xFFBE185D)))
-        )
-        DriverClass.BLUETOOTH -> Pair(
-            Icons.TwoTone.Bluetooth,
-            Brush.linearGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8)))
-        )
-        DriverClass.SYSTEM -> Pair(
-            Icons.TwoTone.Memory,
-            Brush.linearGradient(listOf(Color(0xFFF97316), Color(0xFFC2410C)))
-        )
-        DriverClass.PERIPHERALS -> Pair(
-            Icons.TwoTone.Keyboard,
-            Brush.linearGradient(listOf(Color(0xFF06B6D4), Color(0xFF0E7490)))
-        )
-        DriverClass.OTHER -> Pair(
-            Icons.TwoTone.DeveloperBoard,
-            Brush.linearGradient(listOf(Color(0xFF64748B), Color(0xFF334155)))
-        )
+        DriverClass.DISPLAY -> Pair(Icons.TwoTone.Monitor, neutral)
+        DriverClass.NETWORK -> Pair(Icons.TwoTone.Wifi, neutral)
+        DriverClass.AUDIO -> Pair(Icons.AutoMirrored.TwoTone.VolumeUp, neutral)
+        DriverClass.BLUETOOTH -> Pair(Icons.TwoTone.Bluetooth, neutral)
+        DriverClass.SYSTEM -> Pair(Icons.TwoTone.Memory, neutral)
+        DriverClass.PERIPHERALS -> Pair(Icons.TwoTone.Keyboard, neutral)
+        DriverClass.OTHER -> Pair(Icons.TwoTone.DeveloperBoard, neutral)
     }
 }

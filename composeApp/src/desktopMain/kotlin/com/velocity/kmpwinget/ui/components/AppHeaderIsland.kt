@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,7 +49,7 @@ fun AppHeaderIsland(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .islandContainer(shape = RoundedCornerShape(16.dp), isDarkMode = isDarkMode)
+            .islandContainer(shape = RoundedCornerShape(18.dp), isDarkMode = isDarkMode)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -134,7 +133,7 @@ fun AppHeaderIsland(
                 imageVector = Icons.TwoTone.SystemUpdateAlt,
                 contentDescription = "Check for app updates",
                 modifier = Modifier.size(18.dp),
-                tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -154,7 +153,7 @@ fun AppHeaderIsland(
                 modifier = Modifier
                     .size(18.dp)
                     .rotate(rotation),
-                tint = if (isDarkMode) Color(0xFFFFD54F) else AppColors.primaryLight
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
