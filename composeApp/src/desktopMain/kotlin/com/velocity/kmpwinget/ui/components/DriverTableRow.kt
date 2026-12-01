@@ -59,7 +59,7 @@ fun DriverTableRow(
         label = "driverRowBg"
     )
 
-    val (categoryIcon, categoryGradient) = getDriverCategoryVisuals(driver.driverClass)
+    val (categoryIcon, categoryGradient) = getDriverCategoryVisuals(driver.driverClass, isDarkMode)
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -263,27 +263,34 @@ fun DriverTableRow(
 
 @Composable
 private fun DriverClassBadge(driverClass: DriverClass, isDarkMode: Boolean) {
-    Text(
-        text = driverClass.displayName.substringBefore(" / "),
-        style = MaterialTheme.typography.labelSmall.copy(
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+    val palette = driverClassPalette(driverClass, isDarkMode)
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(palette.badgeBackground)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = driverClass.displayName.substringBefore(" / "),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.badgeText
+            )
         )
-    )
+    }
 }
 
-private fun getDriverCategoryVisuals(driverClass: DriverClass): Pair<ImageVector, Brush> {
-    val brand = Brush.linearGradient(
-        listOf(AppColors.avatarGradientStart, AppColors.avatarGradientEnd)
-    )
+private fun getDriverCategoryVisuals(driverClass: DriverClass, isDarkMode: Boolean): Pair<ImageVector, Brush> {
+    val palette = driverClassPalette(driverClass, isDarkMode)
+    val gradient = Brush.linearGradient(listOf(palette.gradientStart, palette.gradientEnd))
     return when (driverClass) {
-        DriverClass.DISPLAY -> Pair(Icons.TwoTone.Monitor, brand)
-        DriverClass.NETWORK -> Pair(Icons.TwoTone.Wifi, brand)
-        DriverClass.AUDIO -> Pair(Icons.AutoMirrored.TwoTone.VolumeUp, brand)
-        DriverClass.BLUETOOTH -> Pair(Icons.TwoTone.Bluetooth, brand)
-        DriverClass.SYSTEM -> Pair(Icons.TwoTone.Memory, brand)
-        DriverClass.PERIPHERALS -> Pair(Icons.TwoTone.Keyboard, brand)
-        DriverClass.OTHER -> Pair(Icons.TwoTone.DeveloperBoard, brand)
+        DriverClass.DISPLAY -> Pair(Icons.TwoTone.Monitor, gradient)
+        DriverClass.NETWORK -> Pair(Icons.TwoTone.Wifi, gradient)
+        DriverClass.AUDIO -> Pair(Icons.AutoMirrored.TwoTone.VolumeUp, gradient)
+        DriverClass.BLUETOOTH -> Pair(Icons.TwoTone.Bluetooth, gradient)
+        DriverClass.SYSTEM -> Pair(Icons.TwoTone.Memory, gradient)
+        DriverClass.PERIPHERALS -> Pair(Icons.TwoTone.Keyboard, gradient)
+        DriverClass.OTHER -> Pair(Icons.TwoTone.DeveloperBoard, gradient)
     }
 }

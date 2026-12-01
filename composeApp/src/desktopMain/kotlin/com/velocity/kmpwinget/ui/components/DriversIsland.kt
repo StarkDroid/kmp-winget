@@ -221,17 +221,27 @@ fun DriversIsland(
                             )
 
                             DriverClass.entries.forEach { driverClass ->
+                                val palette = driverClassPalette(driverClass, isDarkMode)
                                 DropdownMenuItem(
                                     text = {
-                                        Text(
-                                            text = driverClass.displayName,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = if (selectedClass == driverClass) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (selectedClass == driverClass) {
-                                                    if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
-                                                } else MaterialTheme.colorScheme.onSurface
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(RoundedCornerShape(4.dp))
+                                                    .background(palette.gradientStart)
                                             )
-                                        )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                text = driverClass.displayName,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (selectedClass == driverClass) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (selectedClass == driverClass) {
+                                                        if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+                                                    } else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            )
+                                        }
                                     },
                                     onClick = {
                                         onClassFilterChange(driverClass)
