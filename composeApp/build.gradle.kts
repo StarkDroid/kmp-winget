@@ -17,9 +17,70 @@ val cargoExecutable = cargoHome.resolve("bin/cargo.exe").takeIf { it.isFile }?.a
 val cargoAvailable = File(cargoExecutable).isFile ||
     System.getenv("PATH").orEmpty().split(File.pathSeparator)
         .any { File(it, "cargo.exe").isFile || File(it, "cargo").isFile }
+
+fun findOnPath(name: String): File? {
+    return System.getenv("PATH").orEmpty()
+        .split(File.pathSeparator)
+        .mapNotNull { directory -> File(directory, name).takeIf { it.isFile } }
+        .firstOrNull()
+}
+
+fun detectMsvcLinker(): Boolean {
+    if (findOnPath("link.exe") != null) return true
+
+    val programFilesX86 = System.getenv("ProgramFiles(x86)") ?: "C:\\Program Files (x86)"
+    val vswhere = File(programFilesX86, "Microsoft Visual Studio\\Installer\\vswhere.exe")
+    if (vswhere.isFile) {
+        try {
+            val process = ProcessBuilder(
+                vswhere.absolutePath,
+                "-latest",
+                "-products", "*",
+                "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+                "-property", "installationPath"
+            ).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText().trim()
+            process.waitFor()
+            if (output.isNotBlank()) return true
+        } catch (_: Exception) {
+        }
+    }
+
+    val vsRoots = listOfNotNull(
+        System.getenv("ProgramFiles")?.let { File(it, "Microsoft Visual Studio") },
+        File(programFilesX86, "Microsoft Visual Studio")
+    )
+    return vsRoots.any { root ->
+        root.isDirectory && root.walkTopDown().maxDepth(5)
+            .any { it.isDirectory && it.name == "MSVC" && it.parentFile?.name == "Tools" }
+    }
+}
+
+fun detectMinGwGcc(): File? {
+    findOnPath("x86_64-w64-mingw32-gcc.exe")?.let { return it }
+    findOnPath("gcc.exe")?.let { return it }
+
+    val localAppData = System.getenv("LOCALAPPDATA")
+    val wingetPackages = localAppData?.let { File(it, "Microsoft\\WinGet\\Packages") }
+    val wingetGcc = wingetPackages
+        ?.listFiles()
+        ?.filter { it.isDirectory && it.name.startsWith("BrechtSanders.WinLibs") }
+        ?.asSequence()
+        ?.map { File(it, "mingw64\\bin\\x86_64-w64-mingw32-gcc.exe") }
+        ?.firstOrNull { it.isFile }
+    if (wingetGcc != null) return wingetGcc
+
+    val msysGcc = File("C:\\msys64\\mingw64\\bin\\x86_64-w64-mingw32-gcc.exe")
+    return msysGcc.takeIf { it.isFile }
+}
+
+val mingwGcc = detectMinGwGcc()
+val msvcLinker = detectMsvcLinker()
 val rustToolchain = providers.gradleProperty("rustToolchain")
     .orElse(providers.environmentVariable("KMPWINGET_RUST_TOOLCHAIN"))
     .orNull
+    ?: if (!msvcLinker && mingwGcc != null) "stable-x86_64-pc-windows-gnu" else null
+val rustLinkerAvailable = msvcLinker || mingwGcc != null || !rustToolchain.isNullOrBlank()
 val helperProjectDir = rootProject.layout.projectDirectory.dir("tools/kmpwinget-helper")
 val helperSource = helperProjectDir.file("target/release/kmpwinget-helper.exe")
 val appResourcesDir = layout.buildDirectory.dir("appResources")
@@ -50,11 +111,23 @@ val buildRustHelper = tasks.register<Exec>("buildRustHelper") {
     }
     command += listOf("build", "--release")
     commandLine(command)
+    if (mingwGcc != null && rustToolchain?.contains("gnu") == true) {
+        environment("PATH", "${mingwGcc.parentFile.absolutePath};${System.getenv("PATH").orEmpty()}")
+    }
     inputs.dir(helperProjectDir.dir("src"))
     inputs.file(helperProjectDir.file("Cargo.toml"))
     inputs.file(helperProjectDir.file("Cargo.lock"))
     outputs.file(helperSource)
-    onlyIf { cargoAvailable }
+    onlyIf {
+        val ready = cargoAvailable && rustLinkerAvailable
+        if (!ready) {
+            logger.warn(
+                "Skipping the Rust helper: install Rust with a Windows linker, or add " +
+                    "-PrustToolchain=stable-x86_64-pc-windows-gnu with MinGW."
+            )
+        }
+        ready
+    }
 }
 
 val copyRustHelper = tasks.register<Copy>("copyRustHelper") {
