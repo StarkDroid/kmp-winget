@@ -121,7 +121,7 @@ fun DriversIsland(
                                     Text(
                                         text = "Search drivers by name, provider, class, or INF file...",
                                         style = MaterialTheme.typography.bodyMedium.copy(
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
                                             fontSize = 13.sp
                                         )
                                     )

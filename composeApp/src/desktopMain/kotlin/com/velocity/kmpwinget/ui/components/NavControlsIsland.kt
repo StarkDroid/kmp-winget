@@ -183,7 +183,7 @@ fun NavControlsIsland(
                                 Text(
                                     text = "Search installed packages by name, ID, or publisher...",
                                     style = MaterialTheme.typography.bodyMedium.copy(
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
                                         fontSize = 13.sp
                                     )
                                 )

@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -138,9 +137,7 @@ fun ConfirmUninstallDialog(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
-                            )
+                            .background(AppColors.dangerSolid)
                             .clickable { onConfirm() }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
@@ -149,7 +146,7 @@ fun ConfirmUninstallDialog(
                             text = "Uninstall",
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = AppColors.onDangerSolid
                             )
                         )
                     }

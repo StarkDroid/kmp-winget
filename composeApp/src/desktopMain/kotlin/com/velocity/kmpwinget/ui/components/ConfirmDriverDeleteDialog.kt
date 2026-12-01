@@ -168,7 +168,7 @@ fun ConfirmDriverDeleteDialog(
                                 text = "• ${driver.driverClass.displayName}",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -220,9 +220,7 @@ fun ConfirmDriverDeleteDialog(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
-                            )
+                            .background(AppColors.dangerSolid)
                             .clickable { onConfirm() }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
@@ -235,14 +233,14 @@ fun ConfirmDriverDeleteDialog(
                                 imageVector = Icons.TwoTone.Delete,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
-                                tint = Color.White
+                                tint = AppColors.onDangerSolid
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "Delete Driver",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = AppColors.onDangerSolid
                                 )
                             )
                         }

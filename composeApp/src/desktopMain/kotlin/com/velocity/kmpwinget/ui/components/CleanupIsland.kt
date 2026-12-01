@@ -460,7 +460,7 @@ private fun SafetyFilterToggle(
             text = "$count",
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = FontWeight.SemiBold,
-                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
             )
         )
     }
@@ -614,7 +614,7 @@ private fun CleanupFilterField(
                         text = "Filter by folder name, path, or drive...",
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f)
                         )
                     )
                 }

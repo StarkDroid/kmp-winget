@@ -346,17 +346,24 @@ fun DeleteUnderglowButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val danger = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
+    val dangerContent = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerTextLight
     val shape = RoundedCornerShape(8.dp)
     val background by animateColorAsState(
-        targetValue = danger.copy(alpha = if (isHovered) 0.12f else 0f),
+        targetValue = danger.copy(alpha = if (isHovered) 0.20f else 0.10f),
         animationSpec = tween(120),
         label = "deleteButtonBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = danger.copy(alpha = if (isHovered) 0.42f else 0.24f),
+        animationSpec = tween(120),
+        label = "deleteButtonBorder"
     )
 
     Box(
         modifier = modifier
             .clip(shape)
             .background(background)
+            .border(1.dp, borderColor, shape)
             .hoverable(interactionSource)
             .clickable(
                 interactionSource = interactionSource,
@@ -377,7 +384,7 @@ fun DeleteUnderglowButton(
                 imageVector = Icons.TwoTone.Delete,
                 contentDescription = text ?: "Uninstall",
                 modifier = Modifier.size(15.dp),
-                tint = danger
+                tint = dangerContent
             )
             if (text != null) {
                 Spacer(Modifier.width(6.dp))
@@ -386,7 +393,7 @@ fun DeleteUnderglowButton(
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.5.sp,
-                        color = danger
+                        color = dangerContent
                     )
                 )
             }

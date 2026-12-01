@@ -181,7 +181,7 @@ fun OperationDialog(
                             text = "Step ${result.step} of ${result.totalSteps}",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
                     }
@@ -277,7 +277,7 @@ fun OperationDialog(
                             text = "Done",
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onPrimary
                             )
                         )
                     }

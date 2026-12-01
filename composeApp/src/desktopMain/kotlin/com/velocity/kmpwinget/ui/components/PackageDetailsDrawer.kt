@@ -494,7 +494,7 @@ private fun VersionStatusCard(
                     text = "Released: ${details.releaseDate}",
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 )
             }
@@ -524,7 +524,7 @@ private fun OverviewSection(
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontSize = 12.sp,
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             )
         }
@@ -746,7 +746,7 @@ private fun PublisherLicenseSection(
                     text = details.copyright,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 )
             }
@@ -1128,6 +1128,6 @@ private fun copyToClipboard(text: String) {
 
 private fun getAvatarGradient(name: String): Brush {
     return Brush.linearGradient(
-        listOf(Color(0xFF4F46E5), Color(0xFF3730A3))
+        listOf(AppColors.avatarGradientStart, AppColors.avatarGradientEnd)
     )
 }

@@ -198,7 +198,7 @@ fun PackageTableRow(
                                 text = pkg.estimatedSize,
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             )
                         }
@@ -287,7 +287,7 @@ private fun SourceBadge(source: PackageSource) {
         style = MaterialTheme.typography.labelSmall.copy(
             fontSize = 10.sp,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     )
 }
@@ -295,8 +295,8 @@ private fun SourceBadge(source: PackageSource) {
 private fun getAvatarGradient(): Brush {
     return Brush.linearGradient(
         listOf(
-            Color(0xFF4F46E5),
-            Color(0xFF3730A3)
+            AppColors.avatarGradientStart,
+            AppColors.avatarGradientEnd
         )
     )
 }
