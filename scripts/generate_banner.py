@@ -107,7 +107,7 @@ def main() -> None:
     # Feature chips.
     chips = [
         ("Package Engine", VIOLET),
-        ("WUA Drivers", CYAN),
+        ("Batch Updates", CYAN),
         ("Cleanup", GREEN),
         ("In-App Updates", AMBER),
     ]
@@ -133,19 +133,19 @@ def main() -> None:
     rounded(draw, panel, 26, (15, 14, 28, 236), (53, 48, 92, 210), 1)
     rounded(draw, (782, 76, 1408, 424), 20, (20, 19, 36, 150), (38, 34, 66, 160), 1)
 
-    text(draw, (806, 92), "System Telemetry", font(FONT_BOLD, 17), TEXT)
-    rounded(draw, (1300, 92, 1382, 116), 12, (13, 56, 44, 220), (52, 211, 153, 90), 1)
-    draw.ellipse((1312, 101, 1319, 108), fill=GREEN)
-    text(draw, (1325, 97), "LIVE", font(FONT_BOLD, 10), GREEN)
+    text(draw, (806, 92), "Package Operations", font(FONT_BOLD, 17), TEXT)
+    rounded(draw, (1290, 90, 1382, 116), 13, (10, 42, 64, 220), (56, 189, 248, 90), 1)
+    draw.ellipse((1302, 100, 1309, 107), fill=BLUE)
+    text(draw, (1316, 96), "180 APPS", font(FONT_BOLD, 10), BLUE)
 
-    # GPU card.
+    # Updates card.
     rounded(draw, (806, 132, 1086, 240), 14, (24, 22, 43, 235), (45, 41, 78, 220), 1)
-    text(draw, (824, 148), "GRAPHICS (GPU)", font(FONT_BOLD, 10), (125, 211, 252))
-    text(draw, (824, 170), "46°C", font(FONT_BOLD, 32), TEXT)
-    text(draw, (930, 184), "28% utilization", font(FONT_REGULAR, 12), MUTED)
+    text(draw, (824, 148), "UPDATES AVAILABLE", font(FONT_BOLD, 10), SOFT)
+    text(draw, (824, 170), "40", font(FONT_BOLD, 32), TEXT)
+    text(draw, (866, 184), "ready to install", font(FONT_REGULAR, 12), MUTED)
     rounded(draw, (824, 218, 1068, 224), 3, (40, 36, 68, 255))
-    rounded(draw, (824, 218, 892, 224), 3, GREEN)
-    text(draw, (824, 228), "Intel Arc B580", font(FONT_REGULAR, 10), (100, 116, 139))
+    rounded(draw, (824, 218, 906, 224), 3, VIOLET)
+    text(draw, (824, 228), "WinGet + local packages", font(FONT_REGULAR, 10), (100, 116, 139))
 
     # Cleanup card.
     rounded(draw, (1100, 132, 1382, 240), 14, (24, 22, 43, 235), (45, 41, 78, 220), 1)
@@ -160,7 +160,7 @@ def main() -> None:
     # Package rows.
     rows = [
         ("Adobe Creative Cloud", "v6.11.0  ·  WinGet", "Update", VIOLET),
-        ("Intel Display Driver", "32.0.101.9175  ·  WUA", "Driver", CYAN),
+        ("Windows Terminal", "1.22.1  ·  WinGet", "Update", CYAN),
         ("7-Zip 24.09", "Update ready  ·  26.06", "Update", GREEN),
     ]
     row_y = 258
