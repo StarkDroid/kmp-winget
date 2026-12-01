@@ -1,6 +1,8 @@
 package com.velocity.kmpwinget.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -11,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -23,11 +26,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velocity.kmpwinget.domain.model.NavigationTab
@@ -37,14 +45,12 @@ import com.velocity.kmpwinget.theme.AppColors
 import com.velocity.kmpwinget.theme.islandContainer
 import com.velocity.kmpwinget.theme.subtleIslandControl
 import com.velocity.kmpwinget.theme.tabUnderglow
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Composable
 fun NavControlsIsland(
     activeTab: NavigationTab,
-    totalInstalled: Int,
-    updatesAvailable: Int,
-    totalDrivers: Int = 0,
-    cleanupCandidates: Int? = null,
     query: String,
     onQueryChange: (String) -> Unit,
     sourceFilter: SourceFilterOption,
@@ -75,7 +81,7 @@ fun NavControlsIsland(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .islandContainer(shape = RoundedCornerShape(16.dp), isDarkMode = isDarkMode)
+            .islandContainer(shape = RoundedCornerShape(18.dp), isDarkMode = isDarkMode)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -83,36 +89,30 @@ fun NavControlsIsland(
         val tabs = listOf(
             NavTabSpec(
                 title = "All Apps",
-                count = totalInstalled,
                 icon = Icons.TwoTone.Apps,
                 isSelected = activeTab == NavigationTab.ALL_PACKAGES,
                 onClick = { onTabSelected(NavigationTab.ALL_PACKAGES) }
             ),
             NavTabSpec(
                 title = "Updates",
-                count = updatesAvailable,
                 icon = Icons.TwoTone.SystemUpdateAlt,
                 isSelected = activeTab == NavigationTab.UPGRADES_AVAILABLE,
-                isHighlight = updatesAvailable > 0,
                 onClick = { onTabSelected(NavigationTab.UPGRADES_AVAILABLE) }
             ),
             NavTabSpec(
                 title = "Drivers",
-                count = totalDrivers,
                 icon = Icons.TwoTone.Memory,
                 isSelected = activeTab == NavigationTab.DRIVERS,
                 onClick = { onTabSelected(NavigationTab.DRIVERS) }
             ),
             NavTabSpec(
                 title = "Cleanup",
-                count = cleanupCandidates,
                 icon = Icons.TwoTone.CleaningServices,
                 isSelected = activeTab == NavigationTab.CLEANUP,
                 onClick = { onTabSelected(NavigationTab.CLEANUP) }
             ),
             NavTabSpec(
                 title = "System",
-                count = null,
                 icon = Icons.TwoTone.Build,
                 isSelected = activeTab == NavigationTab.SYSTEM_TOOLS,
                 onClick = { onTabSelected(NavigationTab.SYSTEM_TOOLS) }
@@ -134,16 +134,11 @@ fun NavControlsIsland(
                 .padding(3.dp)
         ) {
             val compactTabs = maxWidth < 700.dp
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                tabs.forEach { tab ->
-                    NavTabItem(
-                        tab = tab,
-                        isDarkMode = isDarkMode,
-                        modifier = Modifier.weight(1f),
-                        showLabel = !compactTabs
-                    )
-                }
-            }
+            NavTabStrip(
+                tabs = tabs,
+                isDarkMode = isDarkMode,
+                showLabel = !compactTabs
+            )
         }
 
         // Row 2: Search Box & Controls Bar (Only for Package Lists)
@@ -415,12 +410,91 @@ fun NavControlsIsland(
 
 private data class NavTabSpec(
     val title: String,
-    val count: Int?,
     val icon: ImageVector,
     val isSelected: Boolean,
-    val isHighlight: Boolean = false,
     val onClick: () -> Unit
 )
+
+@Composable
+private fun NavTabStrip(
+    tabs: List<NavTabSpec>,
+    isDarkMode: Boolean,
+    showLabel: Boolean
+) {
+    val density = LocalDensity.current
+    val bounds = remember { mutableStateMapOf<Int, Rect>() }
+    val selectedIndex = tabs.indexOfFirst { it.isSelected }
+    val targetBounds = bounds[selectedIndex]
+
+    val slideLeft = remember { Animatable(0f) }
+    val slideWidth = remember { Animatable(0f) }
+    var positioned by remember { mutableStateOf(false) }
+
+    LaunchedEffect(targetBounds) {
+        val target = targetBounds ?: return@LaunchedEffect
+        if (!positioned) {
+            slideLeft.snapTo(target.left)
+            slideWidth.snapTo(target.width)
+            positioned = true
+        } else {
+            launch {
+                slideLeft.animateTo(
+                    targetValue = target.left,
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                )
+            }
+            launch {
+                slideWidth.animateTo(
+                    targetValue = target.width,
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                )
+            }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        // Shared indicator that glides between the selected tabs.
+        if (positioned) {
+            Box(modifier = Modifier.matchParentSize()) {
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(slideLeft.value.roundToInt(), 0) }
+                        .width(with(density) { slideWidth.value.toDp() })
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isDarkMode) AppColors.islandSurfaceDark else Color.White)
+                        .border(
+                            1.dp,
+                            if (isDarkMode) Color(0x33FFFFFF) else Color(0x1F000000),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .tabUnderglow(isSelected = true, isDarkMode = isDarkMode)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                NavTabItem(
+                    tab = tab,
+                    isDarkMode = isDarkMode,
+                    showLabel = showLabel,
+                    modifier = Modifier
+                        .weight(1f)
+                        .onGloballyPositioned { coordinates ->
+                            val rect = coordinates.boundsInParent()
+                            if (bounds[index] != rect) {
+                                bounds[index] = rect
+                            }
+                        }
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun NavTabItem(
@@ -429,76 +503,37 @@ private fun NavTabItem(
     modifier: Modifier = Modifier,
     showLabel: Boolean = true
 ) {
-    GlowingNavTabItem(
-        modifier = modifier,
-        title = tab.title,
-        count = tab.count,
-        icon = tab.icon,
-        isSelected = tab.isSelected,
-        isDarkMode = isDarkMode,
-        isHighlight = tab.isHighlight,
-        showLabel = showLabel,
-        onClick = tab.onClick
-    )
-}
-
-@Composable
-private fun GlowingNavTabItem(
-    modifier: Modifier = Modifier,
-    title: String,
-    count: Int?,
-    icon: ImageVector,
-    isSelected: Boolean,
-    isDarkMode: Boolean,
-    isHighlight: Boolean = false,
-    showLabel: Boolean = true,
-    onClick: () -> Unit
-) {
     val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
 
-    val activeBg = if (isDarkMode) {
-        AppColors.islandSurfaceDark
-    } else {
-        Color.White
-    }
-
-    val animatedBg by animateColorAsState(
-        targetValue = if (isSelected) activeBg else Color.Transparent,
+    val textColor by animateColorAsState(
+        targetValue = if (tab.isSelected) {
+            if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
         animationSpec = tween(durationMillis = 180),
-        label = "tabBg"
+        label = "tabTextColor"
     )
 
-    val textColor = when {
-        isSelected -> if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    val glowColor = if (isHighlight) {
-        AppColors.upgradeGlow
-    } else {
-        if (isDarkMode) AppColors.glowAccentDark else AppColors.glowAccentLight
-    }
+    val hoverBg by animateColorAsState(
+        targetValue = if (isHovered && !tab.isSelected) {
+            if (isDarkMode) Color(0x14FFFFFF) else Color(0x0A000000)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 140),
+        label = "tabHoverBg"
+    )
 
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(animatedBg)
-            .border(
-                1.dp,
-                if (isSelected) {
-                    if (isDarkMode) Color(0x33FFFFFF) else Color(0x1F000000)
-                } else Color.Transparent,
-                RoundedCornerShape(10.dp)
-            )
-            .tabUnderglow(
-                isSelected = isSelected,
-                isDarkMode = isDarkMode,
-                glowColor = glowColor
-            )
+            .background(hoverBg)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = tab.onClick
             )
             .padding(
                 vertical = 9.dp,
@@ -511,8 +546,8 @@ private fun GlowingNavTabItem(
             horizontalArrangement = Arrangement.Center
         ) {
             Icon(
-                imageVector = icon,
-                contentDescription = title,
+                imageVector = tab.icon,
+                contentDescription = tab.title,
                 modifier = Modifier.size(16.dp),
                 tint = textColor
             )
@@ -521,45 +556,13 @@ private fun GlowingNavTabItem(
                 Spacer(Modifier.width(8.dp))
 
                 Text(
-                    text = title,
+                    text = tab.title,
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        fontWeight = if (tab.isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         color = textColor
                     ),
                     maxLines = 1
                 )
-            }
-
-            if (count != null) {
-                Spacer(Modifier.width(if (showLabel) 8.dp else 6.dp))
-
-                val badgeBg = when {
-                    isHighlight -> if (isDarkMode) AppColors.upgradeBadgeBgDark else AppColors.upgradeBadgeBgLight
-                    isSelected -> if (isDarkMode) AppColors.primaryContainerDark else AppColors.primaryContainerLight
-                    else -> if (isDarkMode) Color(0x22FFFFFF) else Color(0x10000000)
-                }
-
-                val badgeText = when {
-                    isHighlight -> if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
-                    isSelected -> if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(badgeBg)
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "$count",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            color = badgeText
-                        )
-                    )
-                }
             }
         }
     }
