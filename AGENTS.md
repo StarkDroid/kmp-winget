@@ -163,7 +163,7 @@ scripts/
 
 ### 5. UI/UX Design System
 - **Islands Theme**: Follow the unified Islands layout where UI sections are grouped into distinct elevated containers (`islandContainer`), rather than wrapping each table row in an individual card.
-- **Restrained Palette**: Use neutral surfaces plus a single indigo accent. Status color appears only for real semantics (update available, danger, cleanup safety dot); metadata such as source, category, and driver class stays neutral text instead of colored pills. Do not add decorative accents or per-category hues.
+- **Restrained Palette**: Use neutral surfaces plus a single "Velocity Jade" teal accent. Status color appears only for real semantics (update available, danger, cleanup safety dot); metadata such as source, category, and driver class stays neutral text instead of colored pills. Do not add decorative accents or per-category hues. Solid primary/destructive buttons must pair with `onPrimary` / `onDangerSolid` and keep at least a 4.5:1 text contrast ratio.
 - **Large-Screen Scaling**: The app shell wraps content in `ResponsiveAppTheme`, which scales `LocalDensity` by window width so fonts, icons, spacing, and controls grow together on large monitors. Scaling is clamped between 1.0x (at 1000dp and below) and 1.15x (at 1800dp and above); never remove those bounds. Keep new UI in dp/sp (never raw pixels) so it scales automatically, and verify at 720x560, 960x800, and 1920x1080.
 - **Tab Underglow**: Navigation tabs must maintain the luminous underglow beam (`Modifier.tabUnderglow`) when active.
 - **Defensive Dialogs**: Always wrap dialog composables in explicit boolean/state checks in `MainScreen.kt` to prevent accidental uninitialized renders.
