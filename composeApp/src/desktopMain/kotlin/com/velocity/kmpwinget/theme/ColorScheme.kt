@@ -26,11 +26,11 @@ val lightColorScheme = lightColorScheme(
 
 val darkColorScheme = darkColorScheme(
     primary = AppColors.primaryDark,
-    onPrimary = Color(0xFF0F0B24),
+    onPrimary = Color(0xFF04211E),
     primaryContainer = AppColors.primaryContainerDark,
     onPrimaryContainer = AppColors.primaryDark,
     secondary = AppColors.glowAccentDark,
-    onSecondary = Color(0xFF0F0B24),
+    onSecondary = Color(0xFF04211E),
     secondaryContainer = AppColors.upgradeBadgeBgDark,
     onSecondaryContainer = AppColors.upgradeAvailableDark,
     background = AppColors.canvasBackgroundDark,

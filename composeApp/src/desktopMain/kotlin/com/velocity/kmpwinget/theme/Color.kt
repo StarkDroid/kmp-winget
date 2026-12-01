@@ -3,15 +3,15 @@ package com.velocity.kmpwinget.theme
 import androidx.compose.ui.graphics.Color
 
 object AppColors {
-    // Single restrained indigo accent
-    val primaryLight = Color(0xFF4F46E5)
-    val primaryDark = Color(0xFFA5B4FC)
-    val primaryContainerLight = Color(0xFFEEF2FF)
-    val primaryContainerDark = Color(0xFF1E1B4B)
+    // Single restrained brand accent: Velocity Jade
+    val primaryLight = Color(0xFF0F766E)
+    val primaryDark = Color(0xFF5EEAD4)
+    val primaryContainerLight = Color(0xFFE3F4F1)
+    val primaryContainerDark = Color(0xFF0A2C29)
 
     // Glowing accent for selected tabs
-    val glowAccentLight = Color(0xFF6366F1)
-    val glowAccentDark = Color(0xFF818CF8)
+    val glowAccentLight = Color(0xFF0D9488)
+    val glowAccentDark = Color(0xFF2DD4BF)
 
     // Neutral canvas and surfaces
     val canvasBackgroundLight = Color(0xFFECEEF2)
@@ -35,8 +35,8 @@ object AppColors {
     // Table rows
     val rowHoverLight = Color(0x0A000000)
     val rowHoverDark = Color(0x14FFFFFF)
-    val rowSelectedLight = Color(0x144F46E5)
-    val rowSelectedDark = Color(0x26A5B4FC)
+    val rowSelectedLight = Color(0x140F766E)
+    val rowSelectedDark = Color(0x265EEAD4)
     val rowDividerLight = Color(0xFFEFEFF2)
     val rowDividerDark = Color(0xFF1F1F24)
 
@@ -50,12 +50,19 @@ object AppColors {
     val deleteButton = Color(0xFFEF4444)
     val dangerRedLight = Color(0xFFDC2626)
     val dangerRedDark = Color(0xFFF87171)
+    val dangerTextLight = Color(0xFFB91C1C)
     val dangerBadgeBgLight = Color(0xFFFEF2F2)
     val dangerBadgeBgDark = Color(0xFF450A0A)
+    val dangerSolid = Color(0xFFB91C1C)
+    val onDangerSolid = Color(0xFFFFFFFF)
 
-    val headerWingetTextColorLight = Color(0xFF4F46E5)
-    val headerWingetTextColorDark = Color(0xFFA5B4FC)
-    val switchCheckedTrackColor = Color(0xFF4F46E5)
+    val headerWingetTextColorLight = Color(0xFF0F766E)
+    val headerWingetTextColorDark = Color(0xFF5EEAD4)
+    val switchCheckedTrackColor = Color(0xFF0F766E)
+
+    // Brand-tinted avatars keep list thumbnails on-palette
+    val avatarGradientStart = Color(0xFF0F766E)
+    val avatarGradientEnd = Color(0xFF0B4F4A)
 
     // Neutral metadata badges
     val badgeWingetLight = Color(0xFF52525B)
