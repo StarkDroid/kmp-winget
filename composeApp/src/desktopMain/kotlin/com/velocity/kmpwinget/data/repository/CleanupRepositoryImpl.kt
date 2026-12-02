@@ -6,6 +6,7 @@ import com.velocity.kmpwinget.domain.model.CleanupDeleteReport
 import com.velocity.kmpwinget.domain.model.CleanupFailure
 import com.velocity.kmpwinget.domain.model.CleanupItem
 import com.velocity.kmpwinget.domain.model.CleanupScanProgress
+import com.velocity.kmpwinget.domain.model.Package
 import com.velocity.kmpwinget.domain.repository.ICleanupRepository
 import com.velocity.kmpwinget.platform.WindowsFileActions
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,10 @@ class CleanupRepositoryImpl : ICleanupRepository {
     ): List<CleanupItem> = withContext(Dispatchers.IO) {
         WindowsCleanupHelper.scanLeftoverAppData(activeAppNames, onProgress)
             ?: WindowsCleanupScanner.scanLeftoverAppData(activeAppNames, onProgress)
+    }
+
+    override suspend fun findPackageAppData(pkg: Package): List<CleanupItem> = withContext(Dispatchers.IO) {
+        WindowsCleanupScanner.scanPackageAppData(pkg, onProgress = {})
     }
 
     override suspend fun scanEmptyFolderChains(

@@ -5,6 +5,8 @@ import com.velocity.kmpwinget.domain.model.CleanupCategory
 import com.velocity.kmpwinget.domain.model.CleanupItem
 import com.velocity.kmpwinget.domain.model.CleanupSafety
 import com.velocity.kmpwinget.domain.model.CleanupScanProgress
+import com.velocity.kmpwinget.domain.model.Package
+import com.velocity.kmpwinget.domain.service.PackageDeduplicator
 import kotlinx.coroutines.ensureActive
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -264,6 +266,133 @@ object WindowsCleanupScanner {
                     .thenBy { it.category.ordinal }
                     .thenBy { it.name.lowercase(Locale.ROOT) }
             )
+    }
+
+    /**
+     * Finds app-data folders that belong to a single package before it is uninstalled.
+     *
+     * Unlike the leftover scan, this matches folder names against the package name
+     * itself. Only direct children of the known data roots are considered, and a
+     * folder must match the package name exactly (or by a conservative prefix), so
+     * shared vendor folders are never selected.
+     */
+    suspend fun scanPackageAppData(
+        pkg: Package,
+        onProgress: (CleanupScanProgress) -> Unit
+    ): List<CleanupItem> {
+        coroutineContext.ensureActive()
+
+        val matcher = PackageDataMatcher(pkg)
+        if (!matcher.hasTokens) return emptyList()
+
+        val reporter = ProgressReporter(onProgress)
+        val items = mutableListOf<CleanupItem>()
+        val roots = buildList {
+            addAll(leftoverRoots())
+            System.getenv("USERPROFILE")?.let { profile ->
+                runCatching { Paths.get(profile, "Documents") }.getOrNull()
+                    ?.takeIf { Files.isDirectory(it) }
+                    ?.let { add(ScanRoot("Documents", it)) }
+                runCatching { Paths.get(profile, "Saved Games") }.getOrNull()
+                    ?.takeIf { Files.isDirectory(it) }
+                    ?.let { add(ScanRoot("Saved Games", it)) }
+            }
+        }.distinctBy { it.path.toString().lowercase(Locale.ROOT) }
+
+        val runningProcesses = runningProcessPaths()
+
+        reporter.update("Searching app data for ${pkg.name}...", 0, force = true)
+
+        roots.forEachIndexed { segmentIndex, root ->
+            coroutineContext.ensureActive()
+            val children = listChildren(root.path)
+            val totalChildren = children.size.coerceAtLeast(1)
+
+            children.forEachIndexed { childIndex, child ->
+                coroutineContext.ensureActive()
+                val percent = segmentPercent(
+                    segmentIndex = segmentIndex,
+                    itemIndex = childIndex,
+                    itemCount = totalChildren,
+                    totalSegments = roots.size.coerceAtLeast(1),
+                    span = 95
+                )
+                reporter.update("Checking ${root.label}...", percent)
+
+                val attributes = readDosAttributes(child) ?: return@forEachIndexed
+                if (!attributes.isDirectory) return@forEachIndexed
+                if (attributes.isSymbolicLink || isReparsePoint(child)) return@forEachIndexed
+                if (attributes.isSystem) return@forEachIndexed
+
+                val name = child.fileName?.toString() ?: return@forEachIndexed
+                if (normalizeName(name) in leftoverSkipNames) return@forEachIndexed
+                if (!matcher.matches(name)) return@forEachIndexed
+
+                reporter.update("Measuring $name...", percent)
+                val measurement = measurePath(child, reporter, percent)
+                val lastModified = maxOf(
+                    attributes.lastModifiedTime()?.toMillis() ?: 0L,
+                    measurement.newestModifiedEpochMs ?: 0L
+                ).takeIf { it > 0L }
+                val (safety, safetyReason) = assessSafety(
+                    path = child.toString(),
+                    category = CleanupCategory.APP_DATA,
+                    newestModifiedEpochMs = lastModified,
+                    runningProcesses = runningProcesses
+                )
+
+                items += CleanupItem(
+                    path = child.toString(),
+                    name = name,
+                    category = CleanupCategory.APP_DATA,
+                    rootLabel = root.label,
+                    sizeBytes = measurement.sizeBytes,
+                    fileCount = measurement.fileCount,
+                    folderCount = measurement.folderCount,
+                    lastModifiedEpochMs = lastModified,
+                    isDirectory = true,
+                    reason = "Matches the uninstalled application '${pkg.name}'.",
+                    safety = safety,
+                    safetyReason = safetyReason
+                )
+            }
+        }
+
+        reporter.update("App data scan complete.", 100, force = true)
+        return items
+            .distinctBy { it.id }
+            .sortedWith(compareByDescending<CleanupItem> { it.sizeBytes }.thenBy { it.name.lowercase(Locale.ROOT) })
+    }
+
+    private class PackageDataMatcher(pkg: Package) {
+        private val names: Set<String> = buildSet {
+            val normalized = normalizeName(PackageDeduplicator.normalizeName(pkg.name))
+            if (normalized.length >= 3 && normalized !in cleanupStopWords) add(normalized)
+
+            // Drop a leading vendor word so "Microsoft Teams" also matches a "Teams" folder.
+            val withoutVendor = pkg.name
+                .replace(Regex("^\\s*(microsoft|google|adobe)\\s+", RegexOption.IGNORE_CASE), "")
+            val normalizedShort = normalizeName(PackageDeduplicator.normalizeName(withoutVendor))
+            if (normalizedShort.length >= 4 && normalizedShort != normalized && normalizedShort !in cleanupStopWords) {
+                add(normalizedShort)
+            }
+        }
+
+        val hasTokens: Boolean get() = names.isNotEmpty()
+
+        fun matches(folderName: String): Boolean {
+            val folder = normalizeName(folderName)
+            if (folder.length < 3 || folder in cleanupStopWords) return false
+
+            return names.any { name ->
+                when {
+                    folder == name -> true
+                    folder.length >= 5 && name.startsWith(folder) -> true
+                    name.length >= 5 && folder.startsWith(name) -> true
+                    else -> false
+                }
+            }
+        }
     }
 
     suspend fun scanEmptyFolderChains(

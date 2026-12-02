@@ -3,12 +3,15 @@ package com.velocity.kmpwinget.domain.repository
 import com.velocity.kmpwinget.domain.model.CleanupDeleteReport
 import com.velocity.kmpwinget.domain.model.CleanupItem
 import com.velocity.kmpwinget.domain.model.CleanupScanProgress
+import com.velocity.kmpwinget.domain.model.Package
 
 interface ICleanupRepository {
     suspend fun scanLeftoverAppData(
         activeAppNames: List<String>,
         onProgress: (CleanupScanProgress) -> Unit
     ): List<CleanupItem>
+
+    suspend fun findPackageAppData(pkg: Package): List<CleanupItem>
 
     suspend fun scanEmptyFolderChains(
         driveRoot: String,

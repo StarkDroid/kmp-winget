@@ -28,6 +28,10 @@ class CleanupUseCase(
         return cleanupRepository.scanLeftoverAppData(activeNames, onProgress)
     }
 
+    suspend fun findPackageAppData(pkg: Package): List<CleanupItem> {
+        return cleanupRepository.findPackageAppData(pkg)
+    }
+
     suspend fun findEmptyFolderChains(
         driveRoot: String,
         onProgress: (CleanupScanProgress) -> Unit
