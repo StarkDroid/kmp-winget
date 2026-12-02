@@ -1,22 +1,29 @@
 package com.velocity.kmpwinget.data.repository
 
+import com.velocity.kmpwinget.core.Formatting
+import com.velocity.kmpwinget.data.datasource.NativeUninstaller
 import com.velocity.kmpwinget.data.datasource.WinGetExecutor
 import com.velocity.kmpwinget.data.datasource.WinGetParser
+import com.velocity.kmpwinget.data.datasource.WindowsCleanupScanner
 import com.velocity.kmpwinget.data.datasource.WindowsRegistryScanner
 import com.velocity.kmpwinget.domain.model.OperationResult
 import com.velocity.kmpwinget.domain.model.Package
+import com.velocity.kmpwinget.domain.model.UninstallOptions
 import com.velocity.kmpwinget.domain.service.PackageDeduplicator
 import com.velocity.kmpwinget.domain.model.PackageDetails
 import com.velocity.kmpwinget.domain.service.VersionComparator
 import com.velocity.kmpwinget.domain.repository.IPackageRepository
+import com.velocity.kmpwinget.platform.WindowsFileActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 
 class PackageRepositoryImpl : IPackageRepository {
 
@@ -263,69 +270,161 @@ class PackageRepositoryImpl : IPackageRepository {
         }
     }.flowOn(Dispatchers.IO)
 
-    override suspend fun uninstallPackage(packageId: String, packageName: String): Flow<OperationResult> = flow {
+    override suspend fun uninstallPackage(
+        pkg: Package,
+        options: UninstallOptions
+    ): Flow<OperationResult> = flow {
         emit(
             OperationResult.Loading(
-                title = "Uninstalling $packageName",
-                message = "Running uninstaller in background...",
-                currentProgress = 0.3f
+                title = "Uninstalling ${pkg.name}",
+                message = "Preparing the uninstaller...",
+                currentProgress = 0.2f
             )
         )
 
-        val args = if (packageId.startsWith("ARP\\")) {
-            val cleanName = cleanNameForQuery(packageName)
-            listOf("uninstall", "--name", cleanName, "--silent", "--accept-source-agreements", "--disable-interactivity")
-        } else {
-            listOf("uninstall", "--id", packageId, "--exact", "--silent", "--accept-source-agreements", "--disable-interactivity")
-        }
-
         val logOutput = StringBuilder()
-        var isSuccess = false
-
-        try {
-            WinGetExecutor.streamExecution(*args.toTypedArray()).collect { line ->
-                logOutput.appendLine(line)
-                emit(
-                    OperationResult.Loading(
-                        title = "Uninstalling $packageName",
-                        message = line.take(80),
-                        currentProgress = 0.6f,
-                        logOutput = logOutput.toString()
-                    )
-                )
-                if (line.contains("Successfully uninstalled", ignoreCase = true)) {
-                    isSuccess = true
-                }
-            }
-
-            val finalLog = logOutput.toString()
-            if (isSuccess || finalLog.contains("Successfully uninstalled", ignoreCase = true)) {
-                cachedPackages = emptyList()
-                cachedUpgrades = emptyList()
-                emit(
-                    OperationResult.Success(
-                        message = "Successfully uninstalled $packageName",
-                        logOutput = finalLog
-                    )
-                )
-            } else {
-                emit(
-                    OperationResult.Error(
-                        message = "Failed to uninstall $packageName",
-                        details = finalLog.lines().takeLast(5).joinToString("\n"),
-                        logOutput = finalLog
-                    )
-                )
-            }
-        } catch (e: Exception) {
+        val isSuccess = performUninstall(pkg, options) { line ->
+            logOutput.appendLine(line)
             emit(
-                OperationResult.Error(
-                    message = "Error during uninstallation: ${e.message}",
+                OperationResult.Loading(
+                    title = "Uninstalling ${pkg.name}",
+                    message = line.take(120),
+                    currentProgress = 0.6f,
                     logOutput = logOutput.toString()
                 )
             )
         }
+
+        val finalLog = logOutput.toString()
+        if (isSuccess) {
+            cachedPackages = emptyList()
+            cachedUpgrades = emptyList()
+            emit(
+                OperationResult.Success(
+                    message = "Successfully uninstalled ${pkg.name}",
+                    logOutput = finalLog
+                )
+            )
+        } else {
+            emit(
+                OperationResult.Error(
+                    message = "Failed to uninstall ${pkg.name}",
+                    details = finalLog.lines().filter { it.isNotBlank() }.takeLast(6).joinToString("\n"),
+                    logOutput = finalLog
+                )
+            )
+        }
     }.flowOn(Dispatchers.IO)
+
+    /**
+     * Shared uninstall pipeline: registered Windows uninstaller, then WinGet,
+     * then the optional force-remove fallback, and finally app-data cleanup.
+     */
+    private suspend fun performUninstall(
+        pkg: Package,
+        options: UninstallOptions,
+        onLog: suspend (String) -> Unit
+    ): Boolean {
+        coroutineContext.ensureActive()
+
+        var success = false
+        val isLocal = pkg.isLocal || pkg.id.startsWith("ARP\\", ignoreCase = true)
+        val hasRegisteredUninstaller =
+            !pkg.quietUninstallString.isNullOrBlank() || !pkg.uninstallString.isNullOrBlank()
+        var nativeAttempted = false
+
+        suspend fun runRegisteredUninstaller(): Boolean {
+            nativeAttempted = true
+            onLog("Running the registered Windows uninstaller...")
+            val native = NativeUninstaller.uninstall(pkg)
+            native.log.lineSequence().filter { it.isNotBlank() }.forEach { onLog(it) }
+            if (!native.attempted) {
+                onLog("No registered uninstaller could be used.")
+            }
+            return native.success
+        }
+
+        // 1. Prefer the vendor's own uninstall command for local/ARP entries.
+        if (isLocal && hasRegisteredUninstaller) {
+            success = runRegisteredUninstaller()
+        }
+
+        // 2. WinGet uninstall for WinGet/MSStore packages, or as a fallback.
+        if (!success) {
+            val args = if (pkg.id.startsWith("ARP\\")) {
+                val cleanName = cleanNameForQuery(pkg.name)
+                listOf("uninstall", "--name", cleanName, "--silent", "--accept-source-agreements", "--disable-interactivity")
+            } else {
+                listOf("uninstall", "--id", pkg.id, "--exact", "--silent", "--accept-source-agreements", "--disable-interactivity")
+            }
+
+            var wingetSuccess = false
+            try {
+                WinGetExecutor.streamExecution(*args.toTypedArray()).collect { line ->
+                    onLog(line)
+                    if (line.contains("Successfully uninstalled", ignoreCase = true)) {
+                        wingetSuccess = true
+                    }
+                }
+            } catch (e: Exception) {
+                onLog("WinGet uninstall error: ${e.message}")
+            }
+            success = wingetSuccess
+        }
+
+        // 2b. If WinGet failed but a registered vendor uninstaller exists, try it.
+        if (!success && !nativeAttempted && hasRegisteredUninstaller) {
+            success = runRegisteredUninstaller()
+        }
+
+        // 3. Explicitly consented force-remove fallback for stubborn local packages.
+        if (!success && options.forceRemoveOnFailure && isLocal) {
+            onLog("Force-removing the uninstall entry and install folder...")
+            val forced = NativeUninstaller.forceRemove(pkg)
+            forced.log.lineSequence().filter { it.isNotBlank() }.forEach { onLog(it) }
+            success = forced.success
+        }
+
+        // 4. Remove app data only after the package is actually gone.
+        if (success && options.removeAppData) {
+            onLog("Searching for leftover app data...")
+            val appData = try {
+                WindowsCleanupScanner.scanPackageAppData(pkg, onProgress = {})
+            } catch (e: Exception) {
+                onLog("App data scan failed: ${e.message}")
+                emptyList()
+            }
+
+            if (appData.isEmpty()) {
+                onLog("No matching app data folders were found.")
+            } else {
+                var removed = 0
+                var failed = 0
+                var reclaimedBytes = 0L
+
+                appData.forEach { item ->
+                    coroutineContext.ensureActive()
+                    onLog("Removing ${item.path}...")
+                    val result = WindowsFileActions.moveToTrash(item.path)
+                    if (result.isSuccess) {
+                        removed++
+                        reclaimedBytes += item.sizeBytes
+                    } else {
+                        failed++
+                        onLog("Could not remove ${item.name}: ${result.exceptionOrNull()?.message ?: "unknown error"}")
+                    }
+                }
+
+                val suffix = if (failed > 0) " ($failed could not be removed)" else ""
+                onLog(
+                    "Moved $removed app data folder(s) to the Recycle Bin " +
+                        "(${Formatting.bytes(reclaimedBytes)})$suffix."
+                )
+            }
+        }
+
+        return success
+    }
 
     override suspend fun upgradeMultiplePackages(packages: List<Package>): Flow<OperationResult> = flow {
         if (packages.isEmpty()) {
@@ -399,7 +498,10 @@ class PackageRepositoryImpl : IPackageRepository {
         }
     }.flowOn(Dispatchers.IO)
 
-    override suspend fun uninstallMultiplePackages(packages: List<Package>): Flow<OperationResult> = flow {
+    override suspend fun uninstallMultiplePackages(
+        packages: List<Package>,
+        options: UninstallOptions
+    ): Flow<OperationResult> = flow {
         if (packages.isEmpty()) {
             emit(OperationResult.Idle)
             return@flow
@@ -423,27 +525,12 @@ class PackageRepositoryImpl : IPackageRepository {
                 )
             )
 
-            val args = if (pkg.id.startsWith("ARP\\")) {
-                val cleanName = cleanNameForQuery(pkg.name)
-                listOf("uninstall", "--name", cleanName, "--silent", "--accept-source-agreements", "--disable-interactivity")
-            } else {
-                listOf("uninstall", "--id", pkg.id, "--exact", "--silent", "--accept-source-agreements", "--disable-interactivity")
+            val pkgSuccess = performUninstall(pkg, options) { line ->
+                combinedLogs.appendLine("[${pkg.name}] $line")
             }
-
-            var pkgSuccess = false
-            try {
-                WinGetExecutor.streamExecution(*args.toTypedArray()).collect { line ->
-                    combinedLogs.appendLine("[${pkg.name}] $line")
-                    if (line.contains("Successfully uninstalled", ignoreCase = true)) {
-                        pkgSuccess = true
-                    }
-                }
-                if (pkgSuccess) {
-                    succeeded++
-                } else {
-                    failed++
-                }
-            } catch (_: Exception) {
+            if (pkgSuccess) {
+                succeeded++
+            } else {
                 failed++
             }
         }

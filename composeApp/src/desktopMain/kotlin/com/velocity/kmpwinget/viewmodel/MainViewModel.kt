@@ -19,6 +19,7 @@ import com.velocity.kmpwinget.domain.model.PackageSortOption
 import com.velocity.kmpwinget.domain.model.PackageSource
 import com.velocity.kmpwinget.domain.model.SourceFilterOption
 import com.velocity.kmpwinget.domain.model.TaskStatus
+import com.velocity.kmpwinget.domain.model.UninstallOptions
 import com.velocity.kmpwinget.domain.model.UpdateTask
 import com.velocity.kmpwinget.domain.usecase.BatchOperationUseCase
 import com.velocity.kmpwinget.domain.usecase.AppUpdateUseCase
@@ -66,6 +67,7 @@ class MainViewModel(
     private var telemetryJob: Job? = null
     private var detailsJob: Job? = null
     private var cleanupJob: Job? = null
+    private var uninstallDataJob: Job? = null
 
     // Authoritative in-memory cache of package ID to available upgrade version
     private val knownUpgradeMap = mutableMapOf<String, String>()
@@ -145,14 +147,66 @@ class MainViewModel(
                 upgradeSingle(intent.pkg)
             }
             is MainUiIntent.RequestUninstall -> {
-                _uiState.update { it.copy(packageToConfirmUninstall = intent.pkg) }
+                uninstallDataJob?.cancel()
+                _uiState.update {
+                    it.copy(
+                        packageToConfirmUninstall = intent.pkg,
+                        uninstallAppDataPreview = emptyList(),
+                        isScanningUninstallAppData = true,
+                        uninstallAppDataScanError = null
+                    )
+                }
+                uninstallDataJob = viewModelScope.launch {
+                    try {
+                        val items = cleanupUseCase.findPackageAppData(intent.pkg)
+                        _uiState.update { state ->
+                            if (state.packageToConfirmUninstall?.id == intent.pkg.id) {
+                                state.copy(
+                                    uninstallAppDataPreview = items,
+                                    isScanningUninstallAppData = false
+                                )
+                            } else {
+                                state
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _uiState.update { state ->
+                            if (state.packageToConfirmUninstall?.id == intent.pkg.id) {
+                                state.copy(
+                                    isScanningUninstallAppData = false,
+                                    uninstallAppDataScanError = e.message ?: "Could not scan app data."
+                                )
+                            } else {
+                                state
+                            }
+                        }
+                    }
+                }
             }
             is MainUiIntent.ConfirmUninstall -> {
-                _uiState.update { it.copy(packageToConfirmUninstall = null) }
-                uninstallSingle(intent.pkg)
+                uninstallDataJob?.cancel()
+                _uiState.update {
+                    it.copy(
+                        packageToConfirmUninstall = null,
+                        uninstallAppDataPreview = emptyList(),
+                        isScanningUninstallAppData = false,
+                        uninstallAppDataScanError = null
+                    )
+                }
+                uninstallSingle(intent.pkg, intent.options)
             }
             is MainUiIntent.DismissUninstallConfirm -> {
-                _uiState.update { it.copy(packageToConfirmUninstall = null) }
+                uninstallDataJob?.cancel()
+                _uiState.update {
+                    it.copy(
+                        packageToConfirmUninstall = null,
+                        uninstallAppDataPreview = emptyList(),
+                        isScanningUninstallAppData = false,
+                        uninstallAppDataScanError = null
+                    )
+                }
             }
             is MainUiIntent.RequestBatchUpgrade -> {
                 val selectedIds = _uiState.value.selectedPackageIds
@@ -167,7 +221,7 @@ class MainViewModel(
             }
             is MainUiIntent.ConfirmBatchUninstall -> {
                 _uiState.update { it.copy(batchUninstallConfirm = false) }
-                uninstallBatch()
+                uninstallBatch(intent.options)
             }
             is MainUiIntent.DismissBatchUninstallConfirm -> {
                 _uiState.update { it.copy(batchUninstallConfirm = false) }
@@ -1075,9 +1129,9 @@ class MainViewModel(
         }
     }
 
-    private fun uninstallSingle(pkg: Package) {
+    private fun uninstallSingle(pkg: Package, options: UninstallOptions) {
         viewModelScope.launch {
-            uninstallPackageUseCase.execute(pkg.id, pkg.name).collect { result ->
+            uninstallPackageUseCase.execute(pkg, options).collect { result ->
                 _uiState.update { it.copy(operationResult = result) }
                 if (result is OperationResult.Success) {
                     loadData(forceRefresh = true)
@@ -1097,13 +1151,13 @@ class MainViewModel(
         }
     }
 
-    private fun uninstallBatch() {
+    private fun uninstallBatch(options: UninstallOptions) {
         val selectedIds = _uiState.value.selectedPackageIds
         val packagesToUninstall = _uiState.value.allPackages.filter { selectedIds.contains(it.id) }
         if (packagesToUninstall.isEmpty()) return
 
         viewModelScope.launch {
-            batchOperationUseCase.uninstallMultiple(packagesToUninstall).collect { result ->
+            batchOperationUseCase.uninstallMultiple(packagesToUninstall, options).collect { result ->
                 _uiState.update { it.copy(operationResult = result) }
                 if (result is OperationResult.Success) {
                     _uiState.update { it.copy(selectedPackageIds = emptySet(), isMultiSelectMode = false) }

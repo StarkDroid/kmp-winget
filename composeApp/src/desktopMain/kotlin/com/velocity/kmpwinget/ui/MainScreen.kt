@@ -71,9 +71,12 @@ fun MainScreen(
                 pkg = uiState.packageToConfirmUninstall,
                 isBatch = false,
                 isDarkMode = isDarkMode,
-                onConfirm = {
+                appDataPreview = uiState.uninstallAppDataPreview,
+                isScanningAppData = uiState.isScanningUninstallAppData,
+                appDataScanError = uiState.uninstallAppDataScanError,
+                onConfirm = { options ->
                     uiState.packageToConfirmUninstall?.let {
-                        viewModel.onIntent(MainUiIntent.ConfirmUninstall(it))
+                        viewModel.onIntent(MainUiIntent.ConfirmUninstall(it, options))
                     }
                 },
                 onDismiss = { viewModel.onIntent(MainUiIntent.DismissUninstallConfirm) }
@@ -101,7 +104,7 @@ fun MainScreen(
                 isBatch = true,
                 batchCount = uiState.selectedCount,
                 isDarkMode = isDarkMode,
-                onConfirm = { viewModel.onIntent(MainUiIntent.ConfirmBatchUninstall) },
+                onConfirm = { options -> viewModel.onIntent(MainUiIntent.ConfirmBatchUninstall(options)) },
                 onDismiss = { viewModel.onIntent(MainUiIntent.DismissBatchUninstallConfirm) }
             )
         }

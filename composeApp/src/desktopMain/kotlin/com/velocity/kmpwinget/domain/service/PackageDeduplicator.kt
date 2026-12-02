@@ -59,6 +59,9 @@ object PackageDeduplicator {
         val bestIconPath = first.iconPath ?: second.iconPath
         val bestPublisher = first.publisher ?: second.publisher
         val bestSize = first.estimatedSize ?: second.estimatedSize
+        val bestUninstallString = first.uninstallString ?: second.uninstallString
+        val bestQuietUninstallString = first.quietUninstallString ?: second.quietUninstallString
+        val bestInstallLocation = first.installLocation ?: second.installLocation
 
         return primary.copy(
             source = resolvedSource,
@@ -66,7 +69,10 @@ object PackageDeduplicator {
             matchedWingetId = bestMatchedId,
             iconPath = bestIconPath,
             publisher = bestPublisher,
-            estimatedSize = bestSize
+            estimatedSize = bestSize,
+            uninstallString = bestUninstallString,
+            quietUninstallString = bestQuietUninstallString,
+            installLocation = bestInstallLocation
         )
     }
 

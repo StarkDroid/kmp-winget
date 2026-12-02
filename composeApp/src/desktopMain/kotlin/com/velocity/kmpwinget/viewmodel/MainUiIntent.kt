@@ -9,6 +9,7 @@ import com.velocity.kmpwinget.domain.model.NavigationTab
 import com.velocity.kmpwinget.domain.model.Package
 import com.velocity.kmpwinget.domain.model.PackageSortOption
 import com.velocity.kmpwinget.domain.model.SourceFilterOption
+import com.velocity.kmpwinget.domain.model.UninstallOptions
 
 sealed interface MainUiIntent {
     data class ChangeTab(val tab: NavigationTab) : MainUiIntent
@@ -22,11 +23,11 @@ sealed interface MainUiIntent {
     data class Refresh(val force: Boolean = true) : MainUiIntent
     data class RequestUpgrade(val pkg: Package) : MainUiIntent
     data class RequestUninstall(val pkg: Package) : MainUiIntent
-    data class ConfirmUninstall(val pkg: Package) : MainUiIntent
+    data class ConfirmUninstall(val pkg: Package, val options: UninstallOptions = UninstallOptions()) : MainUiIntent
     data object DismissUninstallConfirm : MainUiIntent
     data object RequestBatchUpgrade : MainUiIntent
     data object RequestBatchUninstall : MainUiIntent
-    data object ConfirmBatchUninstall : MainUiIntent
+    data class ConfirmBatchUninstall(val options: UninstallOptions = UninstallOptions()) : MainUiIntent
     data object DismissBatchUninstallConfirm : MainUiIntent
     data object ClearOperationResult : MainUiIntent
     data object LaunchDiskCleanup : MainUiIntent

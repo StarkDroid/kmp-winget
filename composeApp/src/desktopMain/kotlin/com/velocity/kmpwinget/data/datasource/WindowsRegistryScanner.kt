@@ -82,6 +82,18 @@ object WindowsRegistryScanner {
                             Advapi32Util.registryGetStringValue(hKey, subPath, "DisplayIcon").trim()
                         } else null
 
+                        val uninstallString = if (Advapi32Util.registryValueExists(hKey, subPath, "UninstallString")) {
+                            Advapi32Util.registryGetStringValue(hKey, subPath, "UninstallString").trim()
+                        } else null
+
+                        val quietUninstallString = if (Advapi32Util.registryValueExists(hKey, subPath, "QuietUninstallString")) {
+                            Advapi32Util.registryGetStringValue(hKey, subPath, "QuietUninstallString").trim()
+                        } else null
+
+                        val installLocation = if (Advapi32Util.registryValueExists(hKey, subPath, "InstallLocation")) {
+                            Advapi32Util.registryGetStringValue(hKey, subPath, "InstallLocation").trim()
+                        } else null
+
                         val sizeKb = if (Advapi32Util.registryValueExists(hKey, subPath, "EstimatedSize")) {
                             try {
                                 val size = Advapi32Util.registryGetIntValue(hKey, subPath, "EstimatedSize")
@@ -104,6 +116,9 @@ object WindowsRegistryScanner {
                                 installDate = installDate,
                                 estimatedSize = sizeKb,
                                 iconPath = displayIcon,
+                                uninstallString = uninstallString?.takeIf { it.isNotBlank() },
+                                quietUninstallString = quietUninstallString?.takeIf { it.isNotBlank() },
+                                installLocation = installLocation?.takeIf { it.isNotBlank() },
                                 source = PackageSource.LOCAL
                             )
                         }

@@ -2,6 +2,7 @@ package com.velocity.kmpwinget.viewmodel
 
 import com.velocity.kmpwinget.domain.model.BackgroundQueueState
 import com.velocity.kmpwinget.domain.model.AppUpdateInfo
+import com.velocity.kmpwinget.domain.model.CleanupItem
 import com.velocity.kmpwinget.domain.model.DriverClass
 import com.velocity.kmpwinget.domain.model.DriverPackage
 import com.velocity.kmpwinget.domain.model.NavigationTab
@@ -28,6 +29,9 @@ data class MainUiState(
     val backgroundQueue: BackgroundQueueState = BackgroundQueueState(),
     val systemStats: SystemStats = SystemStats(),
     val packageToConfirmUninstall: Package? = null,
+    val uninstallAppDataPreview: List<CleanupItem> = emptyList(),
+    val isScanningUninstallAppData: Boolean = false,
+    val uninstallAppDataScanError: String? = null,
     val batchUninstallConfirm: Boolean = false,
     val driverToConfirmDelete: DriverPackage? = null,
     val drivers: List<DriverPackage> = emptyList(),
