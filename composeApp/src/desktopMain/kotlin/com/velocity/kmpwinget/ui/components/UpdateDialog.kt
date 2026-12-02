@@ -54,7 +54,7 @@ fun UpdateDialog(
         Card(
             modifier = Modifier
                 .width(640.dp)
-                .heightIn(min = 360.dp, max = 600.dp),
+                .heightIn(min = 340.dp, max = 460.dp),
             shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(
                 containerColor = if (isDarkMode) AppColors.islandSurfaceDark else MaterialTheme.colorScheme.surface
@@ -198,7 +198,7 @@ fun UpdateDialog(
                     ChangelogBox(
                         markdown = info?.changelogMarkdown.orEmpty(),
                         isDarkMode = isDarkMode,
-                        modifier = Modifier.weight(1f, fill = false).heightIn(min = 140.dp, max = 360.dp)
+                        modifier = Modifier.weight(1f)
                     )
                 }
 

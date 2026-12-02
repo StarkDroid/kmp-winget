@@ -338,7 +338,7 @@ private fun CleanupToolbar(
             Spacer(Modifier.weight(1f))
         }
 
-        if (!busy) {
+        if (!busy && state.currentItemCount > 0) {
             CleanupFilterField(
                 query = state.filterQuery,
                 isDarkMode = isDarkMode,
@@ -834,65 +834,61 @@ private fun CleanupPromptState(
     isDarkMode: Boolean,
     onScan: () -> Unit
 ) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .widthIn(max = 440.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        if (isDarkMode) AppColors.primaryContainerDark else AppColors.primaryContainerLight
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.TwoTone.CleaningServices,
-                    contentDescription = null,
-                    modifier = Modifier.size(26.dp),
-                    tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            Text(
-                text = mode.title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            )
-
-            Spacer(Modifier.height(6.dp))
-
-            Text(
-                text = mode.description,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    if (isDarkMode) AppColors.primaryContainerDark else AppColors.primaryContainerLight
                 ),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-            )
-
-            Spacer(Modifier.height(18.dp))
-
-            UpdateUnderglowButton(
-                text = "Start Scan",
-                icon = Icons.TwoTone.Search,
-                onClick = onScan,
-                isDarkMode = isDarkMode
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.TwoTone.CleaningServices,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
             )
         }
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            text = mode.title,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        )
+
+        Spacer(Modifier.height(4.dp))
+
+        Text(
+            text = mode.description,
+            modifier = Modifier.widthIn(max = 440.dp),
+            style = MaterialTheme.typography.bodySmall.copy(
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp
+            ),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+
+        Spacer(Modifier.height(14.dp))
+
+        UpdateUnderglowButton(
+            text = "Start Scan",
+            icon = Icons.TwoTone.Search,
+            onClick = onScan,
+            isDarkMode = isDarkMode
+        )
     }
 }
 
