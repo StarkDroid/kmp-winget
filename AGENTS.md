@@ -194,3 +194,10 @@ scripts/
 - **In-App Updates**: Check the latest GitHub release over HTTPS, prefer the `.msi` asset, then `.exe`; download to a temporary directory, launch the installer, and exit the app. Never auto-install without an explicit user click.
 - **Embedded Fallback**: `changelog.json` is generated into desktop resources at build time and used when the app is already current or GitHub is unreachable.
 - **GPU Telemetry**: GPU utilization comes from the Windows GPU Engine PDH counters; temperature is best-effort through Intel IGCL (or nullable for unsupported vendors). Never show a fabricated temperature; display `N/A` when unavailable.
+
+### 9. Uninstall Completeness Rules
+- **Uninstall Pipeline**: For local/ARP packages, run the registered `QuietUninstallString`/`UninstallString` first, then fall back to `winget uninstall`. WinGet/MSStore packages use `winget uninstall` directly. Translate MsiExec `/I` verbs to `/X` and append `/qn /norestart`.
+- **App Data Consent**: The uninstall dialog must offer an unchecked "Also remove app data" option with a live preview (folder count and size). Removal happens only after a successful uninstall, only for folders whose normalized name matches the package name exactly or by a conservative prefix, and always through `WindowsFileActions.moveToTrash`.
+- **Force-Remove Consent**: `forceRemoveOnFailure` is opt-in per uninstall. When the vendor uninstaller and WinGet both fail, delete the ARP registry entry and move the registered install folder to the Recycle Bin. Never touch protected paths (`Windows`, `System32`, `WinSxS`, `DriverStore`, drive roots, Program Files roots) and log every skipped path.
+- **No Silent Force**: Never force-remove without the dialog checkbox and an explicit Uninstall click. Machine-wide registry edits need administrator rights, so report the failure instead of retrying silently.
+- **App Data Scanner**: Match only immediate children of LocalAppData, Roaming, LocalLow, ProgramData, Documents, and Saved Games. Skip reparse points, system attributes, and known shared/cache folders; never match on publisher alone.
