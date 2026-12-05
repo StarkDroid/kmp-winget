@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KMP WinGet Package Manager — A fast, native WinGet GUI for Windows</title>
+  <meta name="description" content="KMP WinGet Package Manager is a fast, native WinGet GUI for Windows 10 and 11. Update apps and drivers, clean up leftover data, and monitor your PC from one beautiful desktop app.">
+  <meta name="keywords" content="WinGet, Windows package manager, WinGet GUI, KMP WinGet, package manager, driver updates, Windows cleanup, Kotlin Multiplatform, Compose Desktop">
+  <meta name="author" content="Trishiraj">
+  <meta name="theme-color" content="#07100f">
+  <link rel="canonical" href="https://starkdroid.github.io/kmp-winget/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="KMP WinGet Package Manager">
+  <meta property="og:title" content="KMP WinGet Package Manager — WinGet, finally worth looking at">
+  <meta property="og:description" content="A fast, native WinGet GUI for Windows. Apps, driver updates, cleanup and system telemetry in one place. Free and open source.">
+  <meta property="og:url" content="https://starkdroid.github.io/kmp-winget/">
+  <meta property="og:image" content="https://starkdroid.github.io/kmp-winget/assets/Darkmode.png">
+  <meta property="og:image:alt" content="KMP WinGet Package Manager dark mode screenshot">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="KMP WinGet Package Manager — WinGet, finally worth looking at">
+  <meta name="twitter:description" content="A fast, native WinGet GUI for Windows. Apps, driver updates, cleanup and system telemetry in one place.">
+  <meta name="twitter:image" content="https://starkdroid.github.io/kmp-winget/assets/Darkmode.png">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+
+  <script>
+    (function () {
+      document.documentElement.classList.add('js');
+      try {
+        var saved = localStorage.getItem('kmp-theme');
+        var theme = saved || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    })();
+  </script>
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "KMP WinGet Package Manager",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "description": "A fast, native WinGet GUI for Windows with app updates, driver updates, cleanup and system telemetry.",
+      "url": "https://starkdroid.github.io/kmp-winget/",
+      "downloadUrl": "https://github.com/StarkDroid/kmp-winget/releases/latest",
+      "softwareVersion": "2.3.0",
+      "license": "https://github.com/StarkDroid/kmp-winget/blob/main/LICENSE",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "author": { "@type": "Person", "name": "Trishiraj", "url": "https://github.com/StarkDroid" }
+    }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <header class="site-header" id="siteHeader">
+    <div class="container nav-shell">
+      <a class="brand" href="#top" aria-label="KMP WinGet Package Manager home">
+        <img src="assets/icon-64.png" alt="" width="34" height="34">
+        <span class="brand-text">KMP WinGet<span class="brand-accent">.</span></span>
+        <span class="brand-version" data-latest-version>v2.3.0</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#install">Install</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="icon-button" id="themeToggle" type="button" aria-label="Switch color theme" title="Switch color theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8Z"/></svg>
+        </button>
+        <a class="button button-ghost nav-github" href="https://github.com/StarkDroid/kmp-winget" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow reveal">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            Free and open source · Windows 10 &amp; 11
+          </div>
+
+          <h1 class="reveal">WinGet, finally<br><span class="gradient-text">worth looking at.</span></h1>
+
+          <p class="lede reveal">
+            KMP WinGet Package Manager turns the Windows package manager into a fast, native
+            desktop app. Update apps and drivers, reclaim disk space and watch your system —
+            all from one calm, focused window.
+          </p>
+
+          <div class="hero-cta reveal">
+            <a class="button button-primary" href="https://github.com/StarkDroid/kmp-winget/releases/latest" data-download="msi">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+              Download for Windows
+            </a>
+            <a class="button button-secondary" href="#install">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m8 9 3 3-3 3"/><path d="M13 15h4"/></svg>
+              Install with a command
+            </a>
+          </div>
+
+          <p class="hero-meta reveal">
+            <span data-latest-version>v2.3.0</span><span class="dot" aria-hidden="true"></span>
+            <span>~101 MB</span><span class="dot" aria-hidden="true"></span>
+            <span>No account</span><span class="dot" aria-hidden="true"></span>
+            <span>No telemetry</span>
+          </p>
+        </div>
+
+        <div class="hero-visual reveal">
+          <div class="app-window">
+            <div class="app-titlebar">
+              <img src="assets/icon-32.png" alt="" width="16" height="16">
+              <span>WinGet Package Manager</span>
+              <div class="window-controls" aria-hidden="true">
+                <span class="wc-min"></span>
+                <span class="wc-max"></span>
+                <span class="wc-close"></span>
+              </div>
+            </div>
+            <img class="hero-screenshot" src="assets/Darkmode.png" alt="KMP WinGet Package Manager showing installed packages, versions and update actions" width="960" height="521" fetchpriority="high">
+          </div>
+          <div class="hero-badge hero-badge-left" aria-hidden="true">
+            <span class="badge-icon badge-icon-jade">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+            </span>
+            Updates in one queue
+          </div>
+          <div class="hero-badge hero-badge-right" aria-hidden="true">
+            <span class="badge-icon badge-icon-blue">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/></svg>
+            </span>
+            Drivers via Windows Update
+          </div>
+        </div>
+      </div>
+
+      <div class="container stat-strip reveal">
+        <div class="stat">
+          <strong>&lt;30 ms</strong>
+          <span>registry scan on launch</span>
+        </div>
+        <div class="stat">
+          <strong>3 sources</strong>
+          <span>WinGet, MS Store and local apps</span>
+        </div>
+        <div class="stat">
+          <strong>100% local</strong>
+          <span>no account, no analytics</span>
+        </div>
+        <div class="stat">
+          <strong>1.0–1.15×</strong>
+          <span>bounded large-screen scaling</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">All the tools, one window</span>
+          <h2>Everything WinGet does.<br>Plus everything it never showed you.</h2>
+          <p>No more juggling Settings pages, PowerShell snippets and four different utilities. KMP WinGet gives the Windows package manager a proper home.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card reveal">
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-9 9 8.8 8.8 0 0 1-6.4-2.7"/><path d="M3 12a9 9 0 0 1 9-9 8.8 8.8 0 0 1 6.4 2.7"/><path d="M21 3v6h-6M3 21v-6h6"/></svg>
+            </span>
+            <h3>Updates that find everything</h3>
+            <p>WinGet handles the catalogue. The built-in registry scanner also finds EXE and MSI installs, matches them to WinGet IDs and compares versions properly — so older local apps stop hiding.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>
+            </span>
+            <h3>Driver updates, done in-app</h3>
+            <p>See what is in the Windows Driver Store grouped by device class. Find matching packages in the Windows Update Agent catalogue, then download and install them with a standard UAC prompt — without opening Settings.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18"/><path d="M6 7V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2"/><path d="M5 7v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7"/><path d="M10 12v5M14 12v5"/></svg>
+            </span>
+            <h3>Cleanup with a safety net</h3>
+            <p>Find leftover app-data folders and empty folder chains. Every candidate is scored <em>Safe</em>, <em>Recently used</em> or <em>In use</em>, and nothing is deleted permanently — confirmed items go to the Recycle Bin.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m6 10 1 10h10l1-10"/><path d="M10 14v3M14 14v3"/></svg>
+            </span>
+            <h3>Uninstall completely</h3>
+            <p>Run the vendor uninstaller first, fall back to WinGet, then optionally move matching app-data folders to the Recycle Bin. For truly stubborn packages, there is an opt-in, path-guarded force remove.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/><path d="m3 7 5-4 5 3 5-5"/></svg>
+            </span>
+            <h3>A dashboard for the machine</h3>
+            <p>Live CPU, RAM and network telemetry, GPU utilisation and temperature where supported, per-drive storage breakdown, and WinGet source and cache health — without a second app.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/></svg>
+            </span>
+            <h3>Search, filter, batch</h3>
+            <p>Instant debounced search across name, ID and publisher, source filters, multi-column sorting, multi-select and a background update queue with live stdout and stderr logs.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/><path d="M7 13h4M7 16h7"/></svg>
+            </span>
+            <h3>Built for big screens</h3>
+            <p>A floating Islands layout, one Velocity Jade accent and native Windows title-bar theming. Typography and controls scale together on large monitors, bounded between 1.0× and 1.15×.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 2.9 8.1 7 10 4.1-1.9 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
+            <h3>Local by design</h3>
+            <p>No account, no sign-in, no analytics. App discovery runs on your machine through native Win32 APIs. The only network call is the GitHub release check when you ask for an update.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/></svg>
+            </span>
+            <h3>Live terminal, real answers</h3>
+            <p>Every install, upgrade and uninstall streams its output into a live log drawer. You always know what WinGet is doing, and every result comes back in the app instead of a flash of console text.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tinted" id="screenshots">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">Take a look</span>
+          <h2>A calm interface for a messy job.</h2>
+          <p>Switch themes, drill into drivers, scan for leftovers or check your machine — every screen keeps the same restrained, readable language.</p>
+        </div>
+
+        <div class="gallery reveal">
+          <div class="gallery-tabs" role="tablist" aria-label="Screenshots">
+            <button class="gallery-tab is-active" role="tab" aria-selected="true" data-shot="overview" data-src="assets/Darkmode.png" data-alt="Packages tab in dark mode">Overview</button>
+            <button class="gallery-tab" role="tab" aria-selected="false" data-shot="light" data-src="assets/Lightmode.png" data-alt="Packages tab in light mode">Light mode</button>
+            <button class="gallery-tab" role="tab" aria-selected="false" data-shot="drivers" data-src="assets/Drivers.png" data-alt="Device drivers grouped by device class">Drivers</button>
+            <button class="gallery-tab" role="tab" aria-selected="false" data-shot="cleanup" data-src="assets/Cleanup.png" data-alt="Cleanup scanner with safety filters">Cleanup</button>
+            <button class="gallery-tab" role="tab" aria-selected="false" data-shot="system" data-src="assets/System.png" data-alt="System telemetry and storage dashboard">System</button>
+            <button class="gallery-tab" role="tab" aria-selected="false" data-shot="update" data-src="assets/Update.png" data-alt="In-app update dialog with changelog">Updates</button>
+          </div>
+          <figure class="gallery-frame">
+            <img id="galleryImage" src="assets/Darkmode.png" alt="Packages tab in dark mode" width="960" height="521">
+            <figcaption id="galleryCaption">Packages · dark mode</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">Install in seconds</span>
+          <h2>Pick your favourite way.</h2>
+          <p>Windows 10 1809 or newer, 64-bit, and WinGet (already included on modern Windows). No Java install, no runtime setup — the app ships with its own runtime.</p>
+        </div>
+
+        <div class="install-grid">
+          <article class="install-card install-card-primary reveal">
+            <div class="install-card-head">
+              <span class="install-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+              </span>
+              <span class="install-tag">Recommended</span>
+            </div>
+            <h3>Direct installer</h3>
+            <p>The signed MSI installs per-machine, adds Start Menu entries and can upgrade itself in place.</p>
+            <div class="install-actions">
+              <a class="button button-primary button-block" href="https://github.com/StarkDroid/kmp-winget/releases/latest" data-download="msi">
+                Download .msi
+              </a>
+              <a class="button button-ghost button-block" href="https://github.com/StarkDroid/kmp-winget/releases/latest" data-download="exe">
+                Download .exe
+              </a>
+            </div>
+            <p class="install-note">SHA-256 checksums and changelog are on the <a href="https://github.com/StarkDroid/kmp-winget/releases/latest" target="_blank" rel="noopener">release page</a>.</p>
+          </article>
+
+          <article class="install-card reveal">
+            <div class="install-card-head">
+              <span class="install-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v10H4z"/><path d="m7 10 3 2-3 2"/><path d="M13 14h4"/></svg>
+              </span>
+              <span class="install-tag install-tag-muted">WinGet</span>
+            </div>
+            <h3>One command</h3>
+            <p>Keep it updated with the same package manager it lives on.</p>
+            <div class="code-block">
+              <pre><code id="wingetCmd">winget install --id Trishiraj.KMPWinGet -e</code></pre>
+              <button class="copy-button" type="button" data-copy-target="wingetCmd" aria-label="Copy WinGet install command">Copy</button>
+            </div>
+            <p class="install-note">In review with the WinGet repository — use the direct installer until it is accepted, then upgrade with <code>winget upgrade Trishiraj.KMPWinGet</code>.</p>
+          </article>
+
+          <article class="install-card reveal">
+            <div class="install-card-head">
+              <span class="install-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>
+              </span>
+              <span class="install-tag install-tag-muted">Scoop</span>
+            </div>
+            <h3>Portable with Scoop</h3>
+            <p>No installer, no admin prompt. Add the bucket once and keep the app in your Scoop folder.</p>
+            <div class="code-block">
+              <pre><code id="scoopCmd" class="code-wrap">scoop bucket add starkdroid https://github.com/StarkDroid/scoop-bucket
+scoop install kmpwinget</code></pre>
+              <button class="copy-button" type="button" data-copy-target="scoopCmd" aria-label="Copy Scoop install commands">Copy</button>
+            </div>
+            <p class="install-note">Updates arrive with <code>scoop update kmpwinget</code>.</p>
+          </article>
+        </div>
+
+        <div class="requirement-strip reveal">
+          <div><span class="req-label">OS</span><span>Windows 10 1809+ or Windows 11</span></div>
+          <div><span class="req-label">Architecture</span><span>x64</span></div>
+          <div><span class="req-label">Disk</span><span>~250 MB installed</span></div>
+          <div><span class="req-label">Prerequisite</span><span>WinGet CLI (preinstalled on modern Windows)</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-split" aria-labelledby="privacyTitle">
+      <div class="container split-grid">
+        <div class="split-copy reveal">
+          <span class="section-kicker">Private by default</span>
+          <h2 id="privacyTitle">Your PC data stays on your PC.</h2>
+          <p>KMP WinGet does not have an account system, an analytics key or a cloud dashboard. Package discovery, driver enumeration, cleanup scans and telemetry all run locally through Win32, JNA and a small native helper.</p>
+          <ul class="check-list">
+            <li>No sign-in, no tracking pixels, no usage profiles.</li>
+            <li>Network access only for WinGet operations and an update check you initiate.</li>
+            <li>Destructive actions are confirmed, reversible where possible, and guarded by protected-path checks.</li>
+            <li>AGPL-3.0 source code — audit every line.</li>
+          </ul>
+          <a class="text-link" href="https://github.com/StarkDroid/kmp-winget" target="_blank" rel="noopener">Read the source on GitHub <span aria-hidden="true">→</span></a>
+        </div>
+
+        <div class="split-panel reveal">
+          <div class="security-row">
+            <span class="security-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 2.9 8.1 7 10 4.1-1.9 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
+            <div><strong>Recycle Bin first</strong><span>Cleanup and app-data removal never permanently delete files.</span></div>
+          </div>
+          <div class="security-row">
+            <span class="security-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
+            </span>
+            <div><strong>Live usage checks</strong><span>Running processes and recent activity mark items as <em>In use</em>.</span></div>
+          </div>
+          <div class="security-row">
+            <span class="security-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M6 20V9l6-5 6 5v11"/><path d="M10 20v-6h4v6"/></svg>
+            </span>
+            <div><strong>Protected paths</strong><span>Windows, System32, WinSxS, DriverStore and drive roots are off-limits.</span></div>
+          </div>
+          <div class="security-row">
+            <span class="security-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            </span>
+            <div><strong>Explicit consent</strong><span>Force removal and app-data deletion require a checkbox and a click.</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="container faq-shell">
+        <div class="section-head section-head-left reveal">
+          <span class="section-kicker">Good questions</span>
+          <h2>Before you install.</h2>
+          <p>Short answers to the things people ask most.</p>
+        </div>
+
+        <div class="faq-list reveal">
+          <details open>
+            <summary>Is it really free?</summary>
+            <p>Yes. KMP WinGet is open source under AGPL-3.0. There is no paid tier, no account and no feature locked behind a subscription.</p>
+          </details>
+          <details>
+            <summary>Does it replace WinGet?</summary>
+            <p>No — it is a native front end for it. Package installs, upgrades and uninstalls are executed through the real <code>winget.exe</code>, with the safety flags set for you. Anything WinGet can do from the catalogue, the app can drive.</p>
+          </details>
+          <details>
+            <summary>Why do driver updates use Windows Update and not WinGet?</summary>
+            <p>WinGet is an application package manager and does not publish a driver catalogue. KMP WinGet lists what is actually in the Windows Driver Store with <code>pnputil</code>, then queries the Windows Update Agent for matching driver packages and installs them in-app.</p>
+          </details>
+          <details>
+            <summary>Do I need Java installed?</summary>
+            <p>No. The installer bundles a trimmed Java runtime, and the native helper is compiled into the app. You only need Windows and WinGet.</p>
+          </details>
+          <details>
+            <summary>Will cleanup delete my files permanently?</summary>
+            <p>No. Confirmed cleanup items and matching app-data folders are moved to the Recycle Bin. System directories and protected paths are skipped, and every candidate is scored before you select it.</p>
+          </details>
+          <details>
+            <summary>Can it remove an app whose uninstaller is broken?</summary>
+            <p>Yes, if you opt in. The uninstall flow tries the vendor uninstaller, then WinGet. The force-remove fallback deletes the Add/Remove Programs entry and moves the registered install folder to the Recycle Bin, with path guards and a log of anything skipped.</p>
+          </details>
+          <details>
+            <summary>Does it collect telemetry?</summary>
+            <p>No analytics, no tracking, no account. The app can check GitHub Releases for a newer version, and that request only happens when you open the update dialog.</p>
+          </details>
+          <details>
+            <summary>Can I build it myself?</summary>
+            <p>Yes. Clone the repository and run <code>./gradlew run</code> with JDK 17+ and a Rust toolchain. The Gradle build compiles the native helper and the Windows installers.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section cta-section">
+      <div class="container">
+        <div class="cta-panel reveal">
+          <div class="cta-glow" aria-hidden="true"></div>
+          <img src="assets/icon-180.png" alt="" width="64" height="64">
+          <h2>Give WinGet the window it deserves.</h2>
+          <p>Install in under a minute. Keep it forever, for free.</p>
+          <div class="cta-actions">
+            <a class="button button-primary" href="https://github.com/StarkDroid/kmp-winget/releases/latest" data-download="msi">Download for Windows</a>
+            <a class="button button-secondary" href="https://github.com/StarkDroid/kmp-winget" target="_blank" rel="noopener">
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+              Star on GitHub
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#top">
+          <img src="assets/icon-64.png" alt="" width="32" height="32">
+          <span class="brand-text">KMP WinGet<span class="brand-accent">.</span></span>
+        </a>
+        <p>A fast, native WinGet GUI for Windows. Built with Kotlin Multiplatform and Compose.</p>
+        <p class="footer-fine">Not affiliated with Microsoft. WinGet is a trademark of Microsoft Corporation.</p>
+      </div>
+
+      <div class="footer-col">
+        <h3>Product</h3>
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/StarkDroid/kmp-winget/releases">Changelog</a>
+      </div>
+
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/StarkDroid/kmp-winget" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/StarkDroid/kmp-winget/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/StarkDroid/kmp-winget/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0 license</a>
+        <a href="https://github.com/StarkDroid/scoop-bucket" target="_blank" rel="noopener">Scoop bucket</a>
+      </div>
+
+      <div class="footer-col">
+        <h3>Install</h3>
+        <a href="https://github.com/StarkDroid/kmp-winget/releases/latest">Windows installer</a>
+        <a href="https://github.com/StarkDroid/kmp-winget/releases/latest">WinGet</a>
+        <a href="https://github.com/StarkDroid/scoop-bucket">Scoop</a>
+        <a href="https://github.com/StarkDroid/kmp-winget/blob/main/PUBLISHING.md">Press &amp; launch kit</a>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <span>© <span id="year">2026</span> Trishiraj. Free and open source.</span>
+      <span class="footer-status"><span class="status-dot" aria-hidden="true"></span> <span data-latest-version>v2.3.0</span> · Windows 10 &amp; 11 · x64</span>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>
