@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://starkdroid.github.io/kmp-winget/sitemap.xml
