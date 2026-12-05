@@ -21,6 +21,8 @@ A modern, high-performance Windows package manager built with **Kotlin Multiplat
 winget install --id Trishiraj.KMPWinGet -e
 ```
 
+> The manifest is in review at [microsoft/winget-pkgs#497623](https://github.com/microsoft/winget-pkgs/pull/497623). If WinGet cannot find the package yet, use the direct installer below.
+
 ### Scoop
 
 ```powershell
