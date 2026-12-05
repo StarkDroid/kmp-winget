@@ -42,6 +42,7 @@ jobs:
     env:
       BUILD_GRADLE_PATH: composeApp/build.gradle.kts
       BUILD_CONFIG_PATH: composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/core/BuildConfig.kt
+      BUILD_SITE_DATA_PATH: web/src/lib/data/site.js
 
     outputs:
       version: ${{ steps.versioning.outputs.new_version }}
@@ -177,6 +178,8 @@ jobs:
               Set-Content $env:BUILD_GRADLE_PATH -Encoding utf8
           (Get-Content $env:BUILD_CONFIG_PATH) -replace 'const val APP_VERSION\s*=\s*"[^"]+"', "const val APP_VERSION = `"$newVersion`"" |
               Set-Content $env:BUILD_CONFIG_PATH -Encoding utf8
+          (Get-Content $env:BUILD_SITE_DATA_PATH) -replace "version:\s*'[^']+'", "version: '$newVersion'" |
+              Set-Content $env:BUILD_SITE_DATA_PATH -Encoding utf8
 
       - name: Commit Version Bump
         if: env.SHOULD_COMMIT == 'true'
@@ -184,7 +187,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add $env:BUILD_GRADLE_PATH $env:BUILD_CONFIG_PATH
+          git add $env:BUILD_GRADLE_PATH $env:BUILD_CONFIG_PATH $env:BUILD_SITE_DATA_PATH
 
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) {
