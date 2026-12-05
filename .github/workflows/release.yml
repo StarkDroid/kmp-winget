@@ -42,6 +42,10 @@ jobs:
     env:
       BUILD_GRADLE_PATH: composeApp/build.gradle.kts
       BUILD_CONFIG_PATH: composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/core/BuildConfig.kt
+      BUILD_SITE_DATA_PATH: web/src/lib/data/site.js
+
+    outputs:
+      version: ${{ steps.versioning.outputs.new_version }}
 
     steps:
       - name: Checkout Repository
@@ -166,6 +170,7 @@ jobs:
 
           Write-Host "New version: $newVersion"
           "NEW_VERSION=$newVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "new_version=$newVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "TAG_NAME=$newVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
           "SHOULD_COMMIT=$shouldCommit" | Out-File -FilePath $env:GITHUB_ENV -Append
 
@@ -173,6 +178,8 @@ jobs:
               Set-Content $env:BUILD_GRADLE_PATH -Encoding utf8
           (Get-Content $env:BUILD_CONFIG_PATH) -replace 'const val APP_VERSION\s*=\s*"[^"]+"', "const val APP_VERSION = `"$newVersion`"" |
               Set-Content $env:BUILD_CONFIG_PATH -Encoding utf8
+          (Get-Content $env:BUILD_SITE_DATA_PATH) -replace "version:\s*'[^']+'", "version: '$newVersion'" |
+              Set-Content $env:BUILD_SITE_DATA_PATH -Encoding utf8
 
       - name: Commit Version Bump
         if: env.SHOULD_COMMIT == 'true'
@@ -180,7 +187,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add $env:BUILD_GRADLE_PATH $env:BUILD_CONFIG_PATH
+          git add $env:BUILD_GRADLE_PATH $env:BUILD_CONFIG_PATH $env:BUILD_SITE_DATA_PATH
 
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) {
@@ -201,6 +208,24 @@ jobs:
       - name: Build Windows Installers (.msi & .exe)
         run: ./gradlew packageDistributionForCurrentOS --no-daemon
 
+      - name: Build Portable ZIP (Scoop)
+        shell: pwsh
+        run: |
+          $appDir = "composeApp/build/compose/binaries/main/app/kmpwinget"
+          if (-not (Test-Path $appDir)) {
+              ./gradlew createDistributable --no-daemon
+          }
+          if (-not (Test-Path $appDir)) {
+              throw "Portable app image was not produced at $appDir"
+          }
+
+          New-Item -ItemType Directory -Force "dist" | Out-Null
+          $zip = "dist/kmpwinget-$env:NEW_VERSION-portable.zip"
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path "$appDir\*" -DestinationPath $zip -CompressionLevel Optimal
+          Write-Host "Portable ZIP: $zip"
+          "PORTABLE_ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append
+
       - name: Generate Checksums & Changelog
         id: changelog
         shell: pwsh
@@ -208,11 +233,14 @@ jobs:
           $newVersion = $env:NEW_VERSION
           $msiPath = Get-ChildItem -Path "composeApp/build/compose/binaries/main/msi" -Filter "*.msi" | Select-Object -First 1
           $exePath = Get-ChildItem -Path "composeApp/build/compose/binaries/main/exe" -Filter "*.exe" | Select-Object -First 1
+          $portablePath = if ($env:PORTABLE_ZIP -and (Test-Path $env:PORTABLE_ZIP)) { Get-Item $env:PORTABLE_ZIP } else { $null }
 
           $msiName = if ($msiPath) { $msiPath.Name } else { 'N/A' }
           $exeName = if ($exePath) { $exePath.Name } else { 'N/A' }
+          $portableName = if ($portablePath) { $portablePath.Name } else { 'N/A' }
           $msiHash = if ($msiPath) { (Get-FileHash -Path $msiPath.FullName -Algorithm SHA256).Hash } else { 'N/A' }
           $exeHash = if ($exePath) { (Get-FileHash -Path $exePath.FullName -Algorithm SHA256).Hash } else { 'N/A' }
+          $portableHash = if ($portablePath) { (Get-FileHash -Path $portablePath.FullName -Algorithm SHA256).Hash } else { 'N/A' }
 
           python scripts/changelog.py --version $env:NEW_VERSION --output changelog.json
           $changelog = (Get-Content changelog.json -Raw | ConvertFrom-Json).changelog_markdown
@@ -230,6 +258,7 @@ jobs:
               '| :--- | :--- | :--- |',
               "| **$msiName** | Windows Installer (``.msi``) | ``$msiHash`` |",
               "| **$exeName** | Executable Installer (``.exe``) | ``$exeHash`` |",
+              "| **$portableName** | Portable ZIP (``.zip``) | ``$portableHash`` |",
               '',
               '---',
               '*Built automatically with GitHub Actions.*'
@@ -248,5 +277,14 @@ jobs:
           files: |
             composeApp/build/compose/binaries/main/msi/*.msi
             composeApp/build/compose/binaries/main/exe/*.exe
+            dist/*.zip
           draft: false
           prerelease: false
+
+  publish-packages:
+    name: Publish to WinGet & Scoop
+    needs: build-and-release
+    uses: ./.github/workflows/publish-packages.yml
+    with:
+      version: ${{ needs.build-and-release.outputs.version }}
+    secrets: inherit
