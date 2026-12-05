@@ -193,6 +193,17 @@
       node.textContent = `v${tag}`;
     });
 
+    const structured = doc.querySelector('script[type="application/ld+json"]');
+    if (structured) {
+      try {
+        const data = JSON.parse(structured.textContent);
+        data.softwareVersion = tag;
+        structured.textContent = JSON.stringify(data, null, 2);
+      } catch (error) {
+        /* Keep the build-time structured data. */
+      }
+    }
+
     doc.querySelectorAll('[data-download]').forEach((link) => {
       const extension = `.${String(link.dataset.download).replace(/^\./, '').toLowerCase()}`;
       const asset = (release.assets || []).find((item) => item.name.toLowerCase().endsWith(extension));
