@@ -1424,6 +1424,16 @@ html[data-theme="light"] .code-block {
   }
 }
 
+@media (max-width: 960px) {
+  .install-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .install-card-primary {
+    grid-column: auto;
+  }
+}
+
 @media (max-width: 860px) {
   .nav-links {
     display: none;
