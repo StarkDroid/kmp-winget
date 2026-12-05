@@ -8,7 +8,7 @@
 	font-style: normal;
 	font-weight: 400 700;
 	font-display: swap;
-	src: url('../static/fonts/inter-latin.woff2') format('woff2');
+	src: url('/fonts/inter-latin.woff2') format('woff2');
 }
 
 @font-face {
@@ -16,7 +16,7 @@
 	font-style: normal;
 	font-weight: 500 700;
 	font-display: swap;
-	src: url('../static/fonts/space-grotesk-latin.woff2') format('woff2');
+	src: url('/fonts/space-grotesk-latin.woff2') format('woff2');
 }
 
 :root {
