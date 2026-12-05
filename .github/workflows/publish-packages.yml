@@ -35,7 +35,23 @@ jobs:
     # komac (wingetcreate's successor) is a Windows tool, so this job needs Windows.
     runs-on: windows-latest
     steps:
+      - name: Check package exists upstream
+        id: check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          try {
+            Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/t/Trishiraj/KMPWinGet" -Headers $headers | Out-Null
+            "exists=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } catch {
+            Write-Host "::notice::Trishiraj.KMPWinGet is not in microsoft/winget-pkgs yet; skipping the WinGet update."
+            "exists=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
       - name: Submit to microsoft/winget-pkgs
+        if: steps.check.outputs.exists == 'true'
         # v2 — pinned for reproducible workflow execution.
         uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54
         with:

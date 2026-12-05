@@ -319,9 +319,10 @@ Manual backfill: run **Actions → Publish Package Manifests → Run workflow** 
 the release tag. The workflow also listens for `release: published` for releases
 created outside the release workflow.
 
-> Until the first WinGet pull request is merged, the automated updater has no
-> package to update. Merge #497623 (or disable the `winget` job) before cutting
-> another release.
+> Until the first WinGet pull request is merged, the workflow detects that
+> `Trishiraj.KMPWinGet` is not in `microsoft/winget-pkgs` and skips the WinGet
+> update, so releases stay green. Merge #497623 and the next release updates
+> automatically.
 
 > If the `StarkDroid/winget-pkgs` fork needs to be synced, `gh repo sync` requires
 > the `workflow` scope. Run `gh auth refresh -s workflow` first.
