@@ -2,11 +2,37 @@
 
 # KMP WinGet Package Manager (Windows)
 
-A modern, high-performance Windows package manager built with **Kotlin Multiplatform (Compose Desktop)** and **Material Design 3 with an Islands Architecture**. It combines a direct WinGet CLI engine with native Win32/JNA integrations for a fast, clean package, driver, and system-maintenance workflow on Windows 10/11.
-
 [![Latest release](https://img.shields.io/github/v/release/StarkDroid/kmp-winget?display_name=release&label=Latest%20release&color=blue)](https://github.com/StarkDroid/kmp-winget/releases/latest)
 ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/StarkDroid/kmp-winget/total)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
+[![Landing page](https://img.shields.io/badge/Website-starkdroid.github.io-0f766e)](https://starkdroid.github.io/kmp-winget/)
+[![WinGet](https://img.shields.io/badge/WinGet-Trishiraj.KMPWinGet-0f766e)](https://github.com/StarkDroid/kmp-winget/tree/main/packaging/winget)
+[![Scoop](https://img.shields.io/badge/Scoop-kmpwinget-0f766e)](https://github.com/StarkDroid/scoop-bucket)
+
+A modern, high-performance Windows package manager built with **Kotlin Multiplatform (Compose Desktop)** and **Material Design 3 with an Islands Architecture**. It combines a direct WinGet CLI engine with native Win32/JNA integrations for a fast, clean package, driver, and system-maintenance workflow on Windows 10/11.
+
+**Website:** https://starkdroid.github.io/kmp-winget/ · **Releases:** https://github.com/StarkDroid/kmp-winget/releases/latest
+
+## 📦 Installation
+
+### WinGet
+
+```powershell
+winget install --id Trishiraj.KMPWinGet -e
+```
+
+### Scoop
+
+```powershell
+scoop bucket add starkdroid https://github.com/StarkDroid/scoop-bucket
+scoop install kmpwinget
+```
+
+### Direct download
+
+Grab the signed `.msi` (recommended) or the `.exe` installer from the [latest release](https://github.com/StarkDroid/kmp-winget/releases/latest). A portable ZIP is published for Scoop and manual use.
+
+Requirements: Windows 10 (1809+) or Windows 11, x64, and WinGet (preinstalled on modern Windows).
 
 ## 🖼️ Screenshots
 
@@ -39,7 +65,7 @@ A modern, high-performance Windows package manager built with **Kotlin Multiplat
 - ⬆️ **In-App Updates & Changelog**: The header update button checks GitHub releases, shows the generated changelog, downloads the matching installer, and launches the update without leaving the app.
 - 🌗 **Adaptive Material 3 Dark/Light Theming**: Clean single-switch theme toggle with smooth animation and native Windows title bar synchronization.
 - 📜 **Live Operation Terminal**: Real-time live log drawer in operation dialogs to view stdout/stderr streaming from package management operations.
-- 🚀 **PR-Aware Release Automation**: Every PR is treated as a release preview. CI regenerates the next version and changelog on each push and writes the exact block into the PR description; merging to `main` publishes the same changelog with `.msi`/`.exe` installers and SHA-256 checksums.
+- 🚀 **PR-Aware Release Automation**: Every PR is treated as a release preview. CI regenerates the next version and changelog on each push and writes the exact block into the PR description; merging to `main` publishes the same changelog with `.msi`/`.exe` installers, a portable ZIP, WinGet and Scoop manifest updates, and SHA-256 checksums.
 
 ---
 
@@ -114,6 +140,18 @@ cd kmp-winget
 
 ```bash
 ./gradlew packageDistributionForCurrentOS
+```
+
+### Landing Page & Package Manifests
+
+- `docs/` contains the static landing page (GitHub Pages).
+- `packaging/winget/` contains the WinGet manifests; validate with `winget validate --manifest packaging/winget/Trishiraj/KMPWinGet/2.3.0`.
+- `packaging/scoop/` contains the Scoop manifest published in [StarkDroid/scoop-bucket](https://github.com/StarkDroid/scoop-bucket).
+- `scripts/generate_package_manifests.py` regenerates both manifests from a GitHub release (hashes come from the release asset digests).
+- `PUBLISHING.md` is the launch and distribution playbook: channels, timing, copy and checklists.
+
+```bash
+python scripts/generate_package_manifests.py --version 2.3.0
 ```
 
 ---
