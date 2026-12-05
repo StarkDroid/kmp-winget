@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+	<url><loc>https://starkdroid.github.io/kmp-winget/</loc><priority>1.0</priority></url>
+	<url><loc>https://starkdroid.github.io/kmp-winget/docs/</loc><priority>0.9</priority></url>
+	<url><loc>https://starkdroid.github.io/kmp-winget/docs/installation/</loc><priority>0.9</priority></url>
+	<url><loc>https://starkdroid.github.io/kmp-winget/docs/packages/</loc><priority>0.8</priority></url>
+	<url><loc>https://starkdroid.github.io/kmp-winget/docs/drivers/</loc><priority>0.8</priority></url>
+	<url><loc>https://starkdroid.github.io/kmp-winget/docs/cleanup/</loc><priority>0.8</priority></url>
+	<url><loc>https://starkdroid.github.io/kmp-winget/docs/system/</loc><priority>0.8</priority></url>
+	<url><loc>https://starkdroid.github.io/kmp-winget/docs/safety/</loc><priority>0.7</priority></url>
+	<url><loc>https://starkdroid.github.io/kmp-winget/docs/troubleshooting/</loc><priority>0.7</priority></url>
+	<url><loc>https://starkdroid.github.io/kmp-winget/docs/faq/</loc><priority>0.7</priority></url>
+	<url><loc>https://starkdroid.github.io/kmp-winget/docs/building/</loc><priority>0.6</priority></url>
+	<url><loc>https://starkdroid.github.io/kmp-winget/docs/packaging/</loc><priority>0.6</priority></url>
+</urlset>

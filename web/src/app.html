@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="text-scale" content="scale" />
+		<meta name="color-scheme" content="dark light" />
+		<link rel="icon" type="image/png" sizes="32x32" href="%sveltekit.assets%/assets/icon-32.png" />
+		<link rel="apple-touch-icon" href="%sveltekit.assets%/assets/icon-180.png" />
+		<link
+			rel="preload"
+			href="%sveltekit.assets%/fonts/inter-latin.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin="anonymous"
+		/>
+		<link
+			rel="preload"
+			href="%sveltekit.assets%/fonts/space-grotesk-latin.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin="anonymous"
+		/>
+		<script>
+			(function () {
+				var root = document.documentElement;
+				root.classList.add('js');
+				var theme = 'dark';
+				try {
+					theme =
+						localStorage.getItem('kmp-theme') ||
+						(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+				} catch (error) {
+					/* Storage can be unavailable in private or embedded contexts. */
+				}
+				root.dataset.theme = theme;
+			})();
+		</script>
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>
