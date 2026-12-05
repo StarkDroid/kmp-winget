@@ -33,10 +33,6 @@
 			title: 'Installing and updating',
 			items: [
 				{
-					q: 'Can I install it with WinGet yet?',
-					a: 'The Trishiraj.KMPWinGet manifest is in review at microsoft/winget-pkgs. Until it is accepted, install with the MSI or Scoop, then switch to winget upgrade once the package is live.'
-				},
-				{
 					q: 'Do I need Java?',
 					a: 'No. The installer bundles a trimmed Java runtime and the native helper is compiled into the app.'
 				},
@@ -46,7 +42,7 @@
 				},
 				{
 					q: 'How do I update the app itself?',
-					a: 'Open the in-app update dialog to check GitHub Releases, or update through the channel you installed with: winget upgrade, scoop update kmpwinget, or a fresh MSI.'
+					a: 'Open the in-app update dialog to check GitHub Releases, or update through the channel you installed with: scoop update kmpwinget or a fresh MSI.'
 				}
 			]
 		},

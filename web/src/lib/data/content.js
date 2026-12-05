@@ -1,4 +1,4 @@
-import { SITE, scoopCommands, wingetCommand, wingetUpgradeCommand } from './site.js';
+import { SITE, scoopCommands } from './site.js';
 
 export const metrics = [
 	{ value: '<30 ms', label: 'registry scan on launch', icon: 'zap' },
@@ -164,19 +164,6 @@ export const installers = [
 		note: 'Checksums and the changelog are on the release page. No Java install is required — the runtime is bundled.'
 	},
 	{
-		id: 'winget',
-		tab: 'WinGet',
-		icon: 'terminal',
-		title: 'One command, native updates',
-		description:
-			'Install and upgrade through the package manager the app is built around. WinGet also uninstalls it cleanly later.',
-		code: wingetCommand,
-		secondaryCode: `# later\n${wingetUpgradeCommand}`,
-		note: `The manifest is in review at microsoft/winget-pkgs. Until it is accepted, use the installer and then upgrade with the same command.`,
-		noteHref: SITE.wingetPr,
-		noteLabel: 'Follow the manifest review'
-	},
-	{
 		id: 'scoop',
 		tab: 'Scoop',
 		icon: 'box',
@@ -207,10 +194,6 @@ export const faqs = [
 	{
 		q: 'Does it replace WinGet?',
 		a: 'No — it is a native front end for it. Installs, upgrades and uninstalls run through the real winget.exe with the safety flags set for you. The app manages what is already installed; it is not a store for discovering new packages.'
-	},
-	{
-		q: 'Can I install it with WinGet yet?',
-		a: 'The Trishiraj.KMPWinGet manifest is in review with microsoft/winget-pkgs. Until it is accepted, use the MSI or Scoop, then switch to winget upgrade once the package is live.'
 	},
 	{
 		q: 'Why do driver updates use Windows Update and not WinGet?',

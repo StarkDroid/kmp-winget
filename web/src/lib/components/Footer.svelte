@@ -34,7 +34,6 @@
 
 		<div class="footer-col">
 			<h3>Channels</h3>
-			<a href={resolve('/docs/installation/#winget')}>WinGet</a>
 			<a href={resolve('/docs/installation/#scoop')}>Scoop</a>
 			<a href="https://github.com/StarkDroid/kmp-winget/releases/latest" target="_blank" rel="noopener">
 				Direct installer

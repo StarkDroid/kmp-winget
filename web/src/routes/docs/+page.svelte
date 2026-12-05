@@ -6,7 +6,7 @@
 	import { SITE } from '#lib/data/site.js';
 
 	const map = [
-		{ icon: 'download', title: 'Installation', body: 'MSI, WinGet, Scoop and portable ZIP.', href: '/docs/installation/' },
+		{ icon: 'download', title: 'Installation', body: 'MSI, Scoop and portable ZIP.', href: '/docs/installation/' },
 		{ icon: 'package', title: 'Packages', body: 'Updates, local apps and the uninstall pipeline.', href: '/docs/packages/' },
 		{ icon: 'chip', title: 'Drivers', body: 'Driver Store, Windows Update Agent and UAC.', href: '/docs/drivers/' },
 		{ icon: 'trash', title: 'Cleanup', body: 'Safety scores, filters and the Recycle Bin.', href: '/docs/cleanup/' },
@@ -46,7 +46,7 @@
 <h2 id="sixty-second-tour">60-second tour</h2>
 <ol>
 	<li>
-		<strong>Install</strong> with the MSI, WinGet, Scoop or the portable ZIP. The <a href={resolve('/docs/installation/')}>installation guide</a>
+		<strong>Install</strong> with the MSI, Scoop or the portable ZIP. The <a href={resolve('/docs/installation/')}>installation guide</a>
 		covers every channel and checksum verification.
 	</li>
 	<li>

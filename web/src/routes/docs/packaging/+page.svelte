@@ -57,7 +57,7 @@
 	release MSI. Validate it locally before submitting:
 </p>
 <CodeBlock
-	code={`winget validate --manifest packaging/winget/Trishiraj/KMPWinGet/${release.version}\nwinget install --manifest packaging/winget/Trishiraj/KMPWinGet/${release.version}`}
+	code={`winget validate --manifest packaging/winget/Trishiraj/KMPWinGet/${release.version}`}
 	label="PowerShell"
 />
 <p>

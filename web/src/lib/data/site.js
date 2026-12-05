@@ -18,15 +18,11 @@ export const SITE = {
 	publishing: 'https://github.com/StarkDroid/kmp-winget/blob/main/PUBLISHING.md',
 	readme: 'https://github.com/StarkDroid/kmp-winget#readme',
 	scoopBucket: 'https://github.com/StarkDroid/scoop-bucket',
-	wingetPr: 'https://github.com/microsoft/winget-pkgs/pull/497623',
 	author: 'Trishiraj',
 	authorUrl: 'https://github.com/StarkDroid',
-	wingetId: 'Trishiraj.KMPWinGet',
 	scoopPackage: 'kmpwinget',
 	version: '2.3.0'
 };
 
-export const wingetCommand = `winget install --id ${SITE.wingetId} -e`;
-export const wingetUpgradeCommand = `winget upgrade --id ${SITE.wingetId} -e`;
 export const scoopCommands = `scoop bucket add starkdroid ${SITE.scoopBucket}\nscoop install ${SITE.scoopPackage}`;
 export const scoopUpdateCommand = `scoop update ${SITE.scoopPackage}`;

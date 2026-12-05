@@ -4,7 +4,7 @@
 	import { tick } from 'svelte';
 	import Icon from './Icon.svelte';
 	import { DOC_PAGES } from '#lib/data/docs.js';
-	import { SITE, scoopCommands, wingetCommand } from '#lib/data/site.js';
+	import { SITE, scoopCommands } from '#lib/data/site.js';
 	import { release, downloadHref } from '#lib/stores/release.svelte.js';
 	import { closePalette, openPalette, showToast, ui } from '#lib/stores/ui.svelte.js';
 	import { toggleTheme } from '#lib/stores/theme.svelte.js';
@@ -29,18 +29,6 @@
 			icon: 'sun',
 			keywords: 'dark light appearance',
 			action: () => toggleTheme()
-		},
-		{
-			id: 'action-copy-winget',
-			group: 'Actions',
-			label: 'Copy WinGet install command',
-			hint: wingetCommand,
-			icon: 'copy',
-			keywords: 'powershell install clipboard',
-			action: async () => {
-				const copied = await copyText(wingetCommand);
-				showToast(copied ? 'WinGet command copied' : 'Could not copy the command');
-			}
 		},
 		{
 			id: 'action-copy-scoop',

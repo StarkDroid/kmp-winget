@@ -5,10 +5,9 @@
 	import HeroWindow from '#lib/components/HeroWindow.svelte';
 	import Gallery from '#lib/components/Gallery.svelte';
 	import InstallTabs from '#lib/components/InstallTabs.svelte';
-	import CodeBlock from '#lib/components/CodeBlock.svelte';
 	import { reveal, spotlight } from '#lib/actions.js';
 	import { downloadHref, release } from '#lib/stores/release.svelte.js';
-	import { SITE, wingetCommand } from '#lib/data/site.js';
+	import { SITE } from '#lib/data/site.js';
 	import {
 		docsTeaser,
 		faqs,
@@ -297,16 +296,6 @@
 				Browse the documentation
 				<Icon name="arrow-right" size={16} />
 			</a>
-
-			<div class="quickstart">
-				<span class="quickstart-label">Try it in ten seconds</span>
-				<CodeBlock code={wingetCommand} label="PowerShell" />
-				<p>
-					WinGet manifest in review? Use the
-					<a href={resolve('/docs/installation/')}>installer</a> or
-					<a href={resolve('/docs/installation/#scoop')}>Scoop</a>.
-				</p>
-			</div>
 		</div>
 
 		<div class="docs-cards">
@@ -1025,36 +1014,6 @@
 
 	.docs-intro > .button {
 		margin-top: 1.4rem;
-	}
-
-	.quickstart {
-		margin-top: 2rem;
-		padding: 0.9rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--surface);
-	}
-
-	.quickstart-label {
-		display: block;
-		margin-bottom: 0.5rem;
-		color: var(--text-faint);
-		font-family: var(--font-mono);
-		font-size: 0.6rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-	}
-
-	.quickstart p {
-		margin-top: 0.55rem;
-		color: var(--text-faint);
-		font-size: 0.7rem;
-	}
-
-	.quickstart a {
-		color: var(--accent-strong);
-		text-decoration: underline;
-		text-underline-offset: 0.18em;
 	}
 
 	.docs-cards {

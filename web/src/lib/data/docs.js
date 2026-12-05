@@ -27,11 +27,10 @@ export const INSTALLATION = page(
 	'Installation',
 	'Installation',
 	'download',
-	'Install with the MSI, WinGet, Scoop or the portable ZIP — then verify it and launch it.',
+	'Install with the MSI, Scoop or the portable ZIP — then verify it and launch it.',
 	[
 		{ id: 'requirements', title: 'Requirements' },
 		{ id: 'installer', title: 'Windows installer' },
-		{ id: 'winget', title: 'WinGet' },
 		{ id: 'scoop', title: 'Scoop' },
 		{ id: 'portable', title: 'Portable ZIP' },
 		{ id: 'verify', title: 'Verify the download' },

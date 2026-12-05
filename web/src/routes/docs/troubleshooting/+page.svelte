@@ -84,7 +84,7 @@
 	<li>Windows edition and build (<code>winver</code>).</li>
 	<li>The package identifier and the installed and target versions.</li>
 	<li>The last lines of the operation log, with any personal paths redacted.</li>
-	<li>Whether you installed via MSI, WinGet, Scoop or the portable ZIP.</li>
+	<li>Whether you installed via MSI, Scoop or the portable ZIP.</li>
 </ul>
 <div class="callout">
 	<Icon name="info" size={16} />

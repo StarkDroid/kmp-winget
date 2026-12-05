@@ -7,9 +7,7 @@
 	import {
 		SITE,
 		scoopCommands,
-		scoopUpdateCommand,
-		wingetCommand,
-		wingetUpgradeCommand
+		scoopUpdateCommand
 	} from '#lib/data/site.js';
 </script>
 
@@ -20,9 +18,9 @@
 />
 
 <p>
-	There are four supported channels. The MSI is the safest default, WinGet and Scoop keep
-	the app in your existing package workflow, and the portable ZIP is there for machines
-	where you cannot run an installer.
+	There are three supported channels. The MSI is the safest default, Scoop keeps the app in
+	your existing package workflow, and the portable ZIP is there for machines where you
+	cannot run an installer.
 </p>
 
 <h2 id="requirements">Requirements</h2>
@@ -58,28 +56,6 @@
 	<div>
 		<strong>No Java required</strong>
 		The installer bundles a trimmed runtime. You do not need to install a JDK to run the app.
-	</div>
-</div>
-
-<h2 id="winget">WinGet</h2>
-<p>
-	Once the manifest is accepted into <code>microsoft/winget-pkgs</code>, the package is
-	available by identifier:
-</p>
-
-<CodeBlock code={wingetCommand} label="PowerShell" />
-
-<p>Upgrade and uninstall use the same identifier:</p>
-
-<CodeBlock code={`${wingetUpgradeCommand}\nwinget uninstall --id ${SITE.wingetId} -e`} label="PowerShell" />
-
-<div class="callout callout-warn">
-	<Icon name="alert" size={16} />
-	<div>
-		<strong>The manifest is still in review</strong>
-		Until <a href={SITE.wingetPr} target="_blank" rel="noopener">pull request #497623</a> is merged,
-		<code>winget install</code> may not find the package. Use the MSI or Scoop now, then switch to
-		<code>winget upgrade</code> when it goes live.
 	</div>
 </div>
 
@@ -153,7 +129,6 @@
 </p>
 <ul>
 	<li><strong>MSI:</strong> Settings → Apps → Installed apps → KMP WinGet → Uninstall, or <code>msiexec /x</code>.</li>
-	<li><strong>WinGet:</strong> <code>winget uninstall --id {SITE.wingetId} -e</code>.</li>
 	<li><strong>Scoop:</strong> <code>scoop uninstall kmpwinget</code>.</li>
 	<li><strong>Portable:</strong> delete the extracted folder.</li>
 </ul>
