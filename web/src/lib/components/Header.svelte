@@ -66,6 +66,7 @@
 
 		<nav class="nav-links" aria-label="Main navigation">
 			<a href={resolve('/') + '#features'}>Features</a>
+			<a href={resolve('/') + '#compare'}>Compare</a>
 			<a href={resolve('/') + '#screenshots'}>Screenshots</a>
 			<a class:is-active={isDocs} href={resolve('/docs/')}>Docs</a>
 			<a href={resolve('/') + '#install'}>Install</a>
@@ -113,6 +114,9 @@
 			<nav class="mobile-menu container" aria-label="Mobile navigation">
 				<a href={resolve('/') + '#features'} onclick={closeMenu}>
 					<span>Features</span><Icon name="arrow-right" size={16} />
+				</a>
+				<a href={resolve('/') + '#compare'} onclick={closeMenu}>
+					<span>Compare</span><Icon name="arrow-right" size={16} />
 				</a>
 				<a href={resolve('/') + '#screenshots'} onclick={closeMenu}>
 					<span>Screenshots</span><Icon name="arrow-right" size={16} />
