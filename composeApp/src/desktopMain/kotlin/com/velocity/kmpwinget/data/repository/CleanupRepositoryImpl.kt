@@ -1,0 +1,86 @@
+package com.velocity.kmpwinget.data.repository
+
+import com.velocity.kmpwinget.data.datasource.WindowsCleanupHelper
+import com.velocity.kmpwinget.data.datasource.WindowsCleanupScanner
+import com.velocity.kmpwinget.domain.model.CleanupDeleteReport
+import com.velocity.kmpwinget.domain.model.CleanupFailure
+import com.velocity.kmpwinget.domain.model.CleanupItem
+import com.velocity.kmpwinget.domain.model.CleanupScanProgress
+import com.velocity.kmpwinget.domain.model.Package
+import com.velocity.kmpwinget.domain.repository.ICleanupRepository
+import com.velocity.kmpwinget.platform.WindowsFileActions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
+
+class CleanupRepositoryImpl : ICleanupRepository {
+
+    override suspend fun scanLeftoverAppData(
+        activeAppNames: List<String>,
+        onProgress: (CleanupScanProgress) -> Unit
+    ): List<CleanupItem> = withContext(Dispatchers.IO) {
+        WindowsCleanupHelper.scanLeftoverAppData(activeAppNames, onProgress)
+            ?: WindowsCleanupScanner.scanLeftoverAppData(activeAppNames, onProgress)
+    }
+
+    override suspend fun findPackageAppData(pkg: Package): List<CleanupItem> = withContext(Dispatchers.IO) {
+        WindowsCleanupScanner.scanPackageAppData(pkg, onProgress = {})
+    }
+
+    override suspend fun scanEmptyFolderChains(
+        driveRoot: String,
+        onProgress: (CleanupScanProgress) -> Unit
+    ): List<CleanupItem> = withContext(Dispatchers.IO) {
+        WindowsCleanupHelper.scanEmptyFolderChains(driveRoot, onProgress)
+            ?: WindowsCleanupScanner.scanEmptyFolderChains(driveRoot, onProgress)
+    }
+
+    override suspend fun deleteItems(
+        items: List<CleanupItem>,
+        onProgress: (String) -> Unit
+    ): CleanupDeleteReport = withContext(Dispatchers.IO) {
+        val deleted = mutableListOf<CleanupItem>()
+        val failed = mutableListOf<CleanupFailure>()
+        var reclaimedBytes = 0L
+        val removedRoots = mutableListOf<String>()
+        val separator = java.io.File.separator
+
+        // Remove parents before children so a selected folder chain does not
+        // produce failures for subfolders that are already inside the bin.
+        val ordered = items.sortedBy { it.path.length }
+
+        ordered.forEachIndexed { index, item ->
+            coroutineContext.ensureActive()
+
+            if (removedRoots.any { root -> item.path.startsWith("$root$separator", ignoreCase = true) }) {
+                deleted += item
+                return@forEachIndexed
+            }
+
+            onProgress("Moving ${item.name} to the Recycle Bin (${index + 1}/${ordered.size})...")
+
+            val result = WindowsFileActions.moveToTrash(item.path)
+            if (result.isSuccess) {
+                deleted += item
+                reclaimedBytes += item.sizeBytes
+                removedRoots += item.path
+            } else {
+                failed += CleanupFailure(
+                    item = item,
+                    message = result.exceptionOrNull()?.message ?: "Windows could not move this item."
+                )
+            }
+        }
+
+        CleanupDeleteReport(
+            deleted = deleted,
+            failed = failed,
+            reclaimedBytes = reclaimedBytes
+        )
+    }
+
+    override fun revealInExplorer(path: String): Boolean {
+        return WindowsFileActions.revealInExplorer(path)
+    }
+}
