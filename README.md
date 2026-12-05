@@ -32,7 +32,7 @@ scoop install kmpwinget
 
 ### Direct download
 
-Grab the signed `.msi` (recommended) or the `.exe` installer from the [latest release](https://github.com/StarkDroid/kmp-winget/releases/latest). A portable ZIP is published for Scoop and manual use.
+Grab the `.msi` (recommended) or the `.exe` installer from the [latest release](https://github.com/StarkDroid/kmp-winget/releases/latest). A portable ZIP is published for Scoop and manual use.
 
 Requirements: Windows 10 (1809+) or Windows 11, x64, and WinGet (preinstalled on modern Windows).
 
@@ -146,7 +146,7 @@ cd kmp-winget
 
 ### Landing Page & Package Manifests
 
-- `docs/` contains the static landing page (GitHub Pages).
+- `web/` contains the SvelteKit documentation and landing page (GitHub Pages). Run `npm install` and `npm run build` inside it to produce a static site in `web/build`.
 - `packaging/winget/` contains the WinGet manifests; validate with `winget validate --manifest packaging/winget/Trishiraj/KMPWinGet/2.3.0`.
 - `packaging/scoop/` contains the Scoop manifest published in [StarkDroid/scoop-bucket](https://github.com/StarkDroid/scoop-bucket).
 - `scripts/generate_package_manifests.py` regenerates both manifests from a GitHub release (hashes come from the release asset digests).
