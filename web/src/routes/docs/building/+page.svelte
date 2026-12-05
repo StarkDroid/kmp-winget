@@ -25,7 +25,7 @@
 		<tr><td>Kotlin</td><td>2.4.21 (managed by the build)</td></tr>
 		<tr><td>Rust</td><td>Stable with a Windows linker</td></tr>
 		<tr><td>MSVC</td><td>Visual Studio Build Tools, or the GNU toolchain below</td></tr>
-		<tr><td>Node.js</td><td>20+ for the documentation site</td></tr>
+		<tr><td>Node.js</td><td>22.17+ for the documentation site</td></tr>
 	</tbody>
 </table>
 <p>
