@@ -1,0 +1,100 @@
+name: Publish Package Manifests
+
+on:
+  # Called by the release workflow after the GitHub release and its assets exist.
+  workflow_call:
+    inputs:
+      version:
+        description: 'Release tag to publish (for example 2.3.0)'
+        required: true
+        type: string
+  # Manual backfill for an existing release.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag to publish (for example 2.3.0)'
+        required: true
+        type: string
+  # Fallback for releases published outside the release workflow.
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-packages-${{ inputs.version || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version || github.event.release.tag_name }}
+
+jobs:
+  winget:
+    name: Submit WinGet update
+    # komac (wingetcreate's successor) is a Windows tool, so this job needs Windows.
+    runs-on: windows-latest
+    steps:
+      - name: Submit to microsoft/winget-pkgs
+        # v2 — pinned for reproducible workflow execution.
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54
+        with:
+          identifier: Trishiraj.KMPWinGet
+          version: ${{ env.VERSION }}
+          release-tag: ${{ env.VERSION }}
+          installers-regex: 'kmpwinget-.*\.msi$'
+          max-versions-to-keep: '10'
+          token: ${{ secrets.WINGET_TOKEN }}
+
+  scoop:
+    name: Update Scoop bucket
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate manifests
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/generate_package_manifests.py \
+            --version "$VERSION" \
+            --output "$RUNNER_TEMP/manifests"
+
+      - name: Commit to Scoop bucket
+        env:
+          SCOOP_TOKEN: ${{ secrets.SCOOP_TOKEN }}
+        run: |
+          if [ -z "$SCOOP_TOKEN" ]; then
+            echo "::warning::SCOOP_TOKEN is not configured; skipping the bucket update."
+            exit 0
+          fi
+
+          git clone "https://x-access-token:${SCOOP_TOKEN}@github.com/StarkDroid/scoop-bucket.git" bucket-repo
+          cp "$RUNNER_TEMP/manifests/scoop/kmpwinget.json" bucket-repo/bucket/kmpwinget.json
+
+          cd bucket-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bucket/kmpwinget.json
+
+          if git diff --cached --quiet; then
+            echo "Scoop manifest is already current."
+            exit 0
+          fi
+
+          git commit -m "Update kmpwinget to ${VERSION}"
+          git push
+
+      - name: Upload generated manifests
+        uses: actions/upload-artifact@v4
+        with:
+          name: manifests-${{ env.VERSION }}
+          path: ${{ runner.temp }}/manifests
+          if-no-files-found: error
+          retention-days: 30
