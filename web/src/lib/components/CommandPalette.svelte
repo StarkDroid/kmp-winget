@@ -75,16 +75,6 @@
 			external: true
 		},
 		{
-			id: 'link-compare',
-			group: 'Links',
-			label: 'See how it compares',
-			hint: 'Capability coverage against other Windows maintenance tools',
-			icon: 'sliders',
-			keywords: 'comparison competitors graph coverage',
-			href: resolve('/') + '#compare',
-			internal: true
-		},
-		{
 			id: 'link-release',
 			group: 'Links',
 			label: 'Latest release notes',

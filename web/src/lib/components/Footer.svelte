@@ -27,7 +27,6 @@
 		<div class="footer-col">
 			<h3>Product</h3>
 			<a href={resolve('/') + '#features'}>Features</a>
-			<a href={resolve('/') + '#compare'}>Compare</a>
 			<a href={resolve('/') + '#screenshots'}>Screenshots</a>
 			<a href={resolve('/') + '#install'}>Install</a>
 			<a href={resolve('/docs/installation/')}>Documentation</a>
