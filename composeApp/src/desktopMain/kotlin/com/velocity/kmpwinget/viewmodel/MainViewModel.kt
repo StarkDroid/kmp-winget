@@ -802,7 +802,7 @@ class MainViewModel(
             )
         }
 
-        // a) packagesJob: collects the registry snapshot first, then the authoritative WinGet list.
+        // packagesJob: collects the registry snapshot first, then the authoritative WinGet list.
         packagesJob?.cancel()
         packagesJob = viewModelScope.launch {
             try {
@@ -858,7 +858,7 @@ class MainViewModel(
             }
         }
 
-        // b) upgradesJob: publish known updates first, then enrich with local app matches.
+        // upgradesJob: publish known updates first, then enrich with local app matches.
         // Local app resolution can be slow (one catalog query per local app), so it must never
         // block the Updates tab from showing the WinGet/MSStore results.
         upgradesJob?.cancel()
@@ -938,7 +938,7 @@ class MainViewModel(
             }
         }
 
-        // c) driversJob: enumerates the driver store, then checks the Windows Update Agent.
+        // driversJob: enumerates the driver store, then checks the Windows Update Agent.
         driversJob?.cancel()
         driversJob = viewModelScope.launch {
             try {

@@ -124,7 +124,7 @@ class PackageRepositoryImpl : IPackageRepository {
             return@flow
         }
 
-        // 1. Fast initial emission from cache or Windows Registry (<30ms)
+        // Fast initial emission from cache or Windows Registry (<30ms)
         var fastRegistryApps: List<Package> = emptyList()
         if (cachedPackages.isNotEmpty()) {
             emit(cachedPackages)
@@ -135,7 +135,7 @@ class PackageRepositoryImpl : IPackageRepository {
             }
         }
 
-        // 2. Real-time authoritative list from WinGet CLI (~1.2s)
+        // Real-time authoritative list from WinGet CLI (~1.2s)
         val result = WinGetExecutor.execute("list", "--accept-source-agreements", "--disable-interactivity")
         val packages = WinGetParser.parseListOutput(result.stdout)
 
@@ -171,7 +171,7 @@ class PackageRepositoryImpl : IPackageRepository {
             return@flow
         }
 
-        // 1. Fast initial emission from cache or known upgradable packages
+        // Fast initial emission from cache or known upgradable packages
         if (cachedUpgrades.isNotEmpty()) {
             emit(cachedUpgrades)
         } else {
@@ -181,7 +181,7 @@ class PackageRepositoryImpl : IPackageRepository {
             }
         }
 
-        // 2. Real-time authoritative upgrades from WinGet CLI (~1.5s)
+        // Real-time authoritative upgrades from WinGet CLI (~1.5s)
         val result = WinGetExecutor.execute("list", "--upgrade-available", "--accept-source-agreements", "--disable-interactivity")
         val upgrades = WinGetParser.parseListOutput(result.stdout).filter { it.hasUpdate }
         val deduplicated = PackageDeduplicator.deduplicate(upgrades)
@@ -485,12 +485,12 @@ class PackageRepositoryImpl : IPackageRepository {
             return native.success
         }
 
-        // 1. Prefer the vendor's own uninstall command for local/ARP entries.
+        // Prefer the vendor's own uninstall command for local/ARP entries.
         if (isLocal && hasRegisteredUninstaller) {
             success = runRegisteredUninstaller()
         }
 
-        // 2. WinGet uninstall for WinGet/MSStore packages, or as a fallback.
+        // WinGet uninstall for WinGet/MSStore packages, or as a fallback.
         if (!success) {
             val args = if (pkg.id.startsWith("ARP\\")) {
                 val cleanName = cleanNameForQuery(pkg.name)
@@ -518,7 +518,7 @@ class PackageRepositoryImpl : IPackageRepository {
             success = runRegisteredUninstaller()
         }
 
-        // 3. Explicitly consented force-remove fallback for stubborn local packages.
+        // Explicitly consented force-remove fallback for stubborn local packages.
         if (!success && options.forceRemoveOnFailure && isLocal) {
             onLog("Force-removing the uninstall entry and install folder...")
             val forced = NativeUninstaller.forceRemove(pkg)
@@ -526,7 +526,7 @@ class PackageRepositoryImpl : IPackageRepository {
             success = forced.success
         }
 
-        // 4. Remove app data only after the package is actually gone.
+        // Remove app data only after the package is actually gone.
         if (success && options.removeAppData) {
             onLog("Searching for leftover app data...")
             val appData = try {
@@ -566,78 +566,6 @@ class PackageRepositoryImpl : IPackageRepository {
 
         return success
     }
-
-    override suspend fun upgradeMultiplePackages(packages: List<Package>): Flow<OperationResult> = flow {
-        if (packages.isEmpty()) {
-            emit(OperationResult.Idle)
-            return@flow
-        }
-
-        val total = packages.size
-        var succeeded = 0
-        var failed = 0
-        val combinedLogs = StringBuilder()
-
-        packages.forEachIndexed { index, pkg ->
-            val progress = (index.toFloat()) / total.toFloat()
-            emit(
-                OperationResult.Loading(
-                    title = "Updating Packages (${index + 1}/$total)",
-                    message = "Currently updating ${pkg.name}...",
-                    currentProgress = progress,
-                    step = index + 1,
-                    totalSteps = total,
-                    logOutput = combinedLogs.toString()
-                )
-            )
-
-            val targetId = pkg.targetUpgradeId.takeIf { !it.startsWith("ARP\\") }
-            val args = if (!targetId.isNullOrBlank()) {
-                listOf("upgrade", "--id", targetId, "--exact", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity")
-            } else {
-                val cleanName = cleanNameForQuery(pkg.name)
-                listOf("upgrade", "--name", cleanName, "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity")
-            }
-
-            var pkgSuccess = false
-            try {
-                WinGetExecutor.streamExecution(*args.toTypedArray()).collect { line ->
-                    combinedLogs.appendLine("[${pkg.name}] $line")
-                    if (line.contains("Successfully installed", ignoreCase = true) ||
-                        line.contains("No applicable update found", ignoreCase = true)) {
-                        pkgSuccess = true
-                    }
-                }
-                if (pkgSuccess) {
-                    succeeded++
-                } else {
-                    failed++
-                }
-            } catch (_: Exception) {
-                failed++
-            }
-        }
-
-        cachedPackages = emptyList()
-        cachedUpgrades = emptyList()
-
-        if (failed == 0) {
-            emit(
-                OperationResult.Success(
-                    message = "All $succeeded packages updated successfully!",
-                    logOutput = combinedLogs.toString()
-                )
-            )
-        } else {
-            emit(
-                OperationResult.Success(
-                    message = "Updated $succeeded packages ($failed failed)",
-                    details = "Check operation logs for details.",
-                    logOutput = combinedLogs.toString()
-                )
-            )
-        }
-    }.flowOn(Dispatchers.IO)
 
     override suspend fun uninstallMultiplePackages(
         packages: List<Package>,

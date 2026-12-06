@@ -144,7 +144,7 @@ object WindowsHardwareMonitor {
         var usedRamGb = 8.0
         var ramPercent = 50f
 
-        // 1. Native Win32 RAM via GlobalMemoryStatusEx
+        // Native Win32 RAM via GlobalMemoryStatusEx
         try {
             val mem = MEMORYSTATUSEX()
             if (Kernel32Direct.INSTANCE.GlobalMemoryStatusEx(mem)) {
@@ -158,7 +158,7 @@ object WindowsHardwareMonitor {
             }
         } catch (_: Throwable) {}
 
-        // 2. Native Win32 CPU % via GetSystemTimes
+        // Native Win32 CPU % via GetSystemTimes
         try {
             val idleTime = FILETIME()
             val kernelTime = FILETIME()
@@ -198,7 +198,7 @@ object WindowsHardwareMonitor {
             cpuPercent = 0f
         }
 
-        // 3. Network live speed measurement
+        // Network live speed measurement
         var downloadKbps = 0.0
         var uploadKbps = 0.0
         var primaryAdapterName = "Network Adapter"
@@ -229,11 +229,11 @@ object WindowsHardwareMonitor {
             }
         } catch (_: Throwable) {}
 
-        // 4. GPU usage and temperature (vendor-neutral performance counters + Intel IGCL)
+        // GPU usage and temperature (vendor-neutral performance counters + Intel IGCL)
         val gpuUsage = GpuUsageTelemetry.readUsagePercent()
         val gpuTemperature = IntelGpuTelemetry.readTemperatureCelsius()
 
-        // 5. System Uptime calculation
+        // System Uptime calculation
         val uptimeStr = try {
             val uptimeMs = ManagementFactory.getRuntimeMXBean().uptime
             val seconds = uptimeMs / 1000

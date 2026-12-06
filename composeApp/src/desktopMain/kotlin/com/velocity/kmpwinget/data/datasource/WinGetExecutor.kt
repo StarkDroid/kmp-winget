@@ -24,7 +24,7 @@ object WinGetExecutor {
     }
 
     private fun findWinGetPath(): String {
-        // 1. Test standard command in PATH
+        // Test standard command in PATH
         try {
             val process = ProcessBuilder("winget", "--version")
                 .redirectErrorStream(true)
@@ -36,7 +36,7 @@ object WinGetExecutor {
             }
         } catch (_: Throwable) {}
 
-        // 2. Check LocalAppData WindowsApps
+        // Check LocalAppData WindowsApps
         val localAppData = System.getenv("LOCALAPPDATA")
         if (localAppData != null) {
             val candidate = File(localAppData, "Microsoft\\WindowsApps\\winget.exe")
@@ -45,7 +45,7 @@ object WinGetExecutor {
             }
         }
 
-        // 3. Fallback to standard winget
+        // Fallback to standard winget
         return "winget"
     }
 

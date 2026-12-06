@@ -36,7 +36,7 @@ object WindowsIconLoader {
         try {
             val file = File(cleanPath)
             if (file.exists()) {
-                // 1. High-DPI MultiResolution ShellFolder extraction
+                // High-DPI MultiResolution ShellFolder extraction
                 try {
                     val shellFolderClass = Class.forName("sun.awt.shell.ShellFolder")
                     val getShellFolderMethod = shellFolderClass.getMethod("getShellFolder", File::class.java)
@@ -61,7 +61,7 @@ object WindowsIconLoader {
                     }
                 } catch (_: Throwable) {}
 
-                // 2. Fallback to FileSystemView with supersampling
+                // Fallback to FileSystemView with supersampling
                 val swingIcon = fileSystemView.getSystemIcon(file)
                 if (swingIcon != null && swingIcon.iconWidth > 0 && swingIcon.iconHeight > 0) {
                     val bufferedImage = BufferedImage(

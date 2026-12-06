@@ -100,7 +100,7 @@ fun Modifier.tabUnderglow(
         val width = size.width
         val height = size.height
 
-        // 1. Diffuse soft glow radiating upward/downward from the bottom
+        // Diffuse soft glow radiating upward/downward from the bottom
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
@@ -115,7 +115,7 @@ fun Modifier.tabUnderglow(
             size = Size(width, glowHeight)
         )
 
-        // 2. Focused bright underglow beam at the bottom edge
+        // Focused bright underglow beam at the bottom edge
         val beamInset = width * 0.12f
         val beamWidth = width - (beamInset * 2)
 

@@ -77,7 +77,6 @@ fun DriversIsland(
             .islandContainer(shape = RoundedCornerShape(18.dp), isDarkMode = isDarkMode)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Section 1: Island Controls Bar (Search, Filter Chips, Scan, Refresh)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -353,7 +352,6 @@ fun DriversIsland(
                 }
             }
 
-            // Section 2: Table Column Header Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -404,7 +402,6 @@ fun DriversIsland(
                 color = if (isDarkMode) AppColors.islandStrokeDark else AppColors.islandStrokeLight
             )
 
-            // Section 3: Driver Rows List or Empty / Loading State
             if (displayedDrivers.isEmpty() && loadProgress < 1f) {
                 val clamped = loadProgress.coerceIn(0f, 1f)
                 val accent = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight

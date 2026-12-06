@@ -45,7 +45,6 @@ fun SystemToolsIsland(
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Section 1: System Storage Overview (Grid Layout)
         item {
             Text(
                 text = "System Storage Overview",
@@ -90,7 +89,6 @@ fun SystemToolsIsland(
             }
         }
 
-        // Section 2: Real-Time Hardware Telemetry & System Information
         item {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -179,7 +177,6 @@ fun SystemToolsIsland(
             }
         }
 
-        // Section 3: Windows & Package Maintenance Tools
         item {
             Spacer(Modifier.height(4.dp))
             Text(
