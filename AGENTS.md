@@ -18,7 +18,7 @@
 ## Project Overview & Tech Stack
 - **Project Type**: Kotlin Multiplatform Desktop Application targeting Windows 10 & 11.
 - **UI Framework**: Compose Multiplatform 1.12.2 (Material 3 / Compose Desktop).
-- **Language & Build**: Kotlin 2.4.21, Gradle 9.3.1 (wrapper).
+- **Language & Build**: Kotlin 2.4.21, Gradle 9.9.3 (wrapper).
 - **Architecture**: Clean Architecture + MVI (Model-View-Intent) pattern with `StateFlow` and Coroutines.
 - **Dependency Injection**: Koin 4.2.2 (`koin-compose-viewmodel`).
 - **Native Windows Interop**: JNA 5.19.1 (`net.java.dev.jna:jna`, `jna-platform`) for Win32 API (`dwmapi.dll`, `Advapi32Util`, `IPHlpAPI`).

@@ -442,7 +442,7 @@ private fun VersionStatusCard(
                     }
                 } else {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = Icons.Filled.Check,
                         contentDescription = "Up to date",
                         modifier = Modifier.size(16.dp),
                         tint = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
@@ -1026,14 +1026,14 @@ private fun CopyIconButton(
     ) {
         if (copied) {
             Icon(
-                imageVector = Icons.Default.Check,
+                imageVector = Icons.Filled.Check,
                 contentDescription = "Copied",
                 modifier = Modifier.size(13.dp),
                 tint = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
             )
         } else {
             Icon(
-                imageVector = Icons.Default.ContentCopy,
+                imageVector = Icons.Filled.ContentCopy,
                 contentDescription = tooltip,
                 modifier = Modifier.size(13.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1069,7 +1069,7 @@ private fun CloseIconButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Default.Close,
+            imageVector = Icons.Filled.Close,
             contentDescription = "Close",
             modifier = Modifier.size(16.dp),
             tint = MaterialTheme.colorScheme.onSurface

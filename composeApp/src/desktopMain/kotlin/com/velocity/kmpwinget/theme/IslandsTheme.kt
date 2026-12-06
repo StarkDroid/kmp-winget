@@ -267,7 +267,7 @@ fun IslandRoundedCheckbox(
     ) {
         if (checked) {
             Icon(
-                imageVector = Icons.Default.Check,
+                imageVector = Icons.Filled.Check,
                 contentDescription = if (checked) "Checked" else "Unchecked",
                 tint = if (isDarkMode) Color.Black else Color.White,
                 modifier = Modifier.size(size * 0.72f)
