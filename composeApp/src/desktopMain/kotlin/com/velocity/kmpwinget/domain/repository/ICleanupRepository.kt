@@ -18,6 +18,10 @@ interface ICleanupRepository {
         onProgress: (CleanupScanProgress) -> Unit
     ): List<CleanupItem>
 
+    suspend fun scanRegistryIssues(
+        onProgress: (CleanupScanProgress) -> Unit
+    ): List<CleanupItem>
+
     suspend fun deleteItems(
         items: List<CleanupItem>,
         onProgress: (String) -> Unit

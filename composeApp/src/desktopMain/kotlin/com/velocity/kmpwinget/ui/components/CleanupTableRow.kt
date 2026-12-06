@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.twotone.OpenInNew
 import androidx.compose.material.icons.twotone.Description
 import androidx.compose.material.icons.twotone.Folder
+import androidx.compose.material.icons.twotone.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +41,7 @@ import com.velocity.kmpwinget.theme.IslandRoundedCheckbox
 import com.velocity.kmpwinget.theme.subtleIslandControl
 
 @Composable
-fun CleanupTableHeader(isDarkMode: Boolean) {
+fun CleanupTableHeader(isRegistryMode: Boolean, isDarkMode: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -52,7 +53,7 @@ fun CleanupTableHeader(isDarkMode: Boolean) {
         Spacer(Modifier.width(8.dp))
 
         HeaderText(
-            text = "Folder / File",
+            text = if (isRegistryMode) "Registry Entry" else "Folder / File",
             modifier = Modifier.weight(1f)
         )
         HeaderText(
@@ -130,7 +131,11 @@ fun CleanupTableRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (item.isDirectory) Icons.TwoTone.Folder else Icons.TwoTone.Description,
+                    imageVector = when {
+                        item.registryTarget != null -> Icons.TwoTone.Tune
+                        item.isDirectory -> Icons.TwoTone.Folder
+                        else -> Icons.TwoTone.Description
+                    },
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = accent
@@ -213,7 +218,11 @@ fun CleanupTableRow(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.TwoTone.OpenInNew,
-                    contentDescription = "Open in Explorer",
+                    contentDescription = if (item.registryTarget != null) {
+                        "Open Registry Editor"
+                    } else {
+                        "Open in Explorer"
+                    },
                     modifier = Modifier.size(14.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )

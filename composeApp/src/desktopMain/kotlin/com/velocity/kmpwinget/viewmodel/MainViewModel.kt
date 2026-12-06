@@ -524,6 +524,7 @@ class MainViewModel(
                     scanStatus = when (mode) {
                         CleanupMode.LEFTOVER_APPDATA -> "Looking for leftover app data..."
                         CleanupMode.EMPTY_FOLDERS -> "Searching $drive for empty folder chains..."
+                        CleanupMode.REGISTRY_CLEANING -> "Scanning registry references..."
                     },
                     selectedIds = emptySet(),
                     resultMessage = null,
@@ -546,6 +547,9 @@ class MainViewModel(
                         driveRoot = drive,
                         onProgress = ::updateCleanupStatus
                     )
+                    CleanupMode.REGISTRY_CLEANING -> cleanupUseCase.findRegistryIssues(
+                        onProgress = ::updateCleanupStatus
+                    )
                 }
 
                 _uiState.update { state ->
@@ -558,6 +562,10 @@ class MainViewModel(
                         CleanupMode.EMPTY_FOLDERS -> state.cleanup.copy(
                             emptyFolderItems = items,
                             hasScannedEmptyFolders = true
+                        )
+                        CleanupMode.REGISTRY_CLEANING -> state.cleanup.copy(
+                            registryItems = items,
+                            hasScannedRegistry = true
                         )
                     }
                     val safeCount = items.count { it.safety == CleanupSafety.SAFE }
@@ -642,13 +650,21 @@ class MainViewModel(
 
                 _uiState.update { state ->
                     val deletedIds = report.deleted.map { it.id }.toSet()
+                    val isRegistry = state.cleanup.mode == CleanupMode.REGISTRY_CLEANING
                     val message = buildString {
-                        append("Moved ${report.deleted.size} of ${selected.size} item(s) to the Recycle Bin")
-                        if (report.reclaimedBytes > 0L) {
-                            append(" and reclaimed ${Formatting.bytes(report.reclaimedBytes)}")
+                        if (isRegistry) {
+                            append("Removed ${report.deleted.size} of ${selected.size} registry item(s)")
+                            if (report.backupLocation != null) {
+                                append(". A backup was saved to ${report.backupLocation} — double-click a .reg file there to restore")
+                            }
+                        } else {
+                            append("Moved ${report.deleted.size} of ${selected.size} item(s) to the Recycle Bin")
+                            if (report.reclaimedBytes > 0L) {
+                                append(" and reclaimed ${Formatting.bytes(report.reclaimedBytes)}")
+                            }
                         }
                         if (report.failed.isNotEmpty()) {
-                            append(". ${report.failed.size} item(s) could not be moved.")
+                            append(". ${report.failed.size} item(s) could not be removed.")
                         } else {
                             append(".")
                         }
@@ -658,6 +674,7 @@ class MainViewModel(
                         cleanup = state.cleanup.copy(
                             leftoverItems = state.cleanup.leftoverItems.filterNot { it.id in deletedIds },
                             emptyFolderItems = state.cleanup.emptyFolderItems.filterNot { it.id in deletedIds },
+                            registryItems = state.cleanup.registryItems.filterNot { it.id in deletedIds },
                             selectedIds = state.cleanup.selectedIds - deletedIds,
                             isDeleting = false,
                             scanStatus = "Cleanup complete.",

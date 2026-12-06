@@ -117,7 +117,10 @@ fun CleanupIsland(
                 )
             }
 
-            CleanupTableHeader(isDarkMode = isDarkMode)
+            CleanupTableHeader(
+                isRegistryMode = state.mode == CleanupMode.REGISTRY_CLEANING,
+                isDarkMode = isDarkMode
+            )
 
             HorizontalDivider(
                 thickness = 1.dp,
@@ -167,6 +170,7 @@ fun CleanupIsland(
                         title = when (state.mode) {
                             CleanupMode.LEFTOVER_APPDATA -> "Scanning application data folders"
                             CleanupMode.EMPTY_FOLDERS -> "Walking the selected drive"
+                            CleanupMode.REGISTRY_CLEANING -> "Scanning registry references"
                         },
                         subtitle = buildString {
                             if (state.scanPercent != null) append("${state.scanPercent}% • ")
@@ -182,6 +186,7 @@ fun CleanupIsland(
                         hasItems = when (state.mode) {
                             CleanupMode.LEFTOVER_APPDATA -> state.leftoverItems.isNotEmpty()
                             CleanupMode.EMPTY_FOLDERS -> state.emptyFolderItems.isNotEmpty()
+                            CleanupMode.REGISTRY_CLEANING -> state.registryItems.isNotEmpty()
                         },
                         isDarkMode = isDarkMode
                     )
@@ -260,7 +265,12 @@ private fun CleanupToolbar(
                     )
                 )
                 Text(
-                    text = "Find orphaned application data and empty folder chains, then move them to the Recycle Bin.",
+                    text = when (state.mode) {
+                        CleanupMode.REGISTRY_CLEANING ->
+                            "Remove broken registry references. Every entry is backed up before removal."
+                        else ->
+                            "Find orphaned application data and empty folder chains, then move them to the Recycle Bin."
+                    },
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -341,6 +351,10 @@ private fun CleanupToolbar(
         if (!busy && state.currentItemCount > 0) {
             CleanupFilterField(
                 query = state.filterQuery,
+                placeholder = when (state.mode) {
+                    CleanupMode.REGISTRY_CLEANING -> "Filter by application, key or value..."
+                    else -> "Filter by folder name, path, or drive..."
+                },
                 isDarkMode = isDarkMode,
                 onQueryChange = onFilterChange
             )
@@ -579,6 +593,7 @@ private fun CleanupDrivePicker(
 @Composable
 private fun CleanupFilterField(
     query: String,
+    placeholder: String,
     isDarkMode: Boolean,
     onQueryChange: (String) -> Unit
 ) {
@@ -611,7 +626,7 @@ private fun CleanupFilterField(
             Box(modifier = Modifier.weight(1f)) {
                 if (query.isEmpty()) {
                     Text(
-                        text = "Filter by folder name, path, or drive...",
+                        text = placeholder,
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f)
@@ -820,7 +835,11 @@ private fun CleanupFooterBar(
 
         if (state.selectedCount > 0) {
             DeleteUnderglowButton(
-                text = "Move to Recycle Bin",
+                text = if (state.mode == CleanupMode.REGISTRY_CLEANING) {
+                    "Clean Registry"
+                } else {
+                    "Move to Recycle Bin"
+                },
                 onClick = onRequestDelete,
                 isDarkMode = isDarkMode
             )

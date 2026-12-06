@@ -77,9 +77,9 @@ export const CLEANUP = page(
 	'Cleanup',
 	'Cleanup',
 	'trash',
-	'Find leftover app data and empty folders with safety scoring, explicit selection and Recycle Bin deletion.',
+	'Find leftover app data, empty folders and broken registry references with safety scoring, explicit selection and reversible removal.',
 	[
-		{ id: 'modes', title: 'Two scan modes' },
+		{ id: 'modes', title: 'Three scan modes' },
 		{ id: 'scan', title: 'Run a scan' },
 		{ id: 'safety', title: 'Safety scores' },
 		{ id: 'selection', title: 'Select and remove' },

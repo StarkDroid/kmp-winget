@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.velocity.kmpwinget.domain.model.CleanupMode
 import com.velocity.kmpwinget.domain.model.NavigationTab
 import com.velocity.kmpwinget.domain.model.OperationResult
 import com.velocity.kmpwinget.theme.AppColors
@@ -118,6 +119,7 @@ fun MainScreen(
                 itemCount = uiState.cleanup.selectedCount,
                 totalBytes = uiState.cleanup.selectedSizeBytes,
                 unsafeCount = uiState.cleanup.selectedUnsafeCount,
+                isRegistryCleaning = uiState.cleanup.mode == CleanupMode.REGISTRY_CLEANING,
                 isDarkMode = isDarkMode,
                 onConfirm = { viewModel.onIntent(MainUiIntent.ConfirmCleanupDelete) },
                 onDismiss = { viewModel.onIntent(MainUiIntent.DismissCleanupDelete) }

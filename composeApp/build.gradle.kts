@@ -182,6 +182,10 @@ kotlin {
             implementation(libs.jna)
             implementation(libs.jna.platform)
         }
+        val desktopTest by getting
+        desktopTest.dependencies {
+            implementation(kotlin("test"))
+        }
     }
 }
 

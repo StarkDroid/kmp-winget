@@ -39,6 +39,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │   │   ├── WindowsDriverStoreScanner.kt # pnputil /enum-drivers parser for installed drivers
 │   │   ├── WindowsUpdateDriverScanner.kt # Windows Update Agent driver search
 │   │   ├── WindowsCleanupScanner.kt   # In-process fallback scanner when the helper is unavailable
+│   │   ├── WindowsRegistryCleaner.kt  # Targeted broken-reference registry scan with .reg backups
 │   │   └── WindowsHardwareMonitor.kt  # Live CPU/RAM/network telemetry via Win32 + JNA
 │   └── repository/
 │       ├── PackageRepositoryImpl.kt   # IPackageRepository implementation with caching & local update matching
@@ -170,7 +171,7 @@ scripts/
 - **Responsive Tabs**: Below 700dp of available width, the navigation tab strip must stay on one line by hiding labels while keeping icons. Do not allow the strip to wrap into two rows; tabs should not display count badges.
 
 ### 6. Cleanup Safety Rules
-- **Never Delete Permanently**: Cleanup actions must move items to the Recycle Bin via `WindowsFileActions.moveToTrash`. Do not bypass this with `File.deleteRecursively()`.
+- **Never Delete Permanently**: File cleanup actions must move items to the Recycle Bin via `WindowsFileActions.moveToTrash`. Do not bypass this with `File.deleteRecursively()`. Registry entries are the exception: they are exported to a restorable `.reg` backup before removal (see Registry Cleaning below).
 - **Opt-In Only**: Leftover detection is heuristic (the package model has no install-location field), so every item must be explicitly selected and confirmed before deletion.
 - **Safety Scoring**: Tag candidates as `SAFE`, `RECENTLY_USED`, or `IN_USE`. Combine running-process command paths with the newest modification timestamp inside the item; never use last-access time (Windows often disables it and traversal can update it). Use per-category thresholds (7 days for temp, 30 days for empty folders, 90 days for app data).
 - **Safety Filters**: The tag chips filter the current list; clicking the active tag again clears the filter. Selection, select-all, and **Select safe** must operate only on the visible (filtered) items, and mode/drive changes must clear the tag filter.
@@ -178,6 +179,7 @@ scripts/
 - **Scan Robustness**: Run scans on `Dispatchers.IO`, check `coroutineContext.ensureActive()` so scans can be cancelled, report throttled progress with a percentage, and cap traversal depth/visited entries to avoid stack overflows and multi-minute hangs.
 - **Helper Boundary**: Prefer the Rust helper for WUA and drive-wide cleanup work. It streams NDJSON events, is killed when the coroutine is cancelled, and must never require PowerShell. `WindowsCleanupScanner` is only a fallback for development builds without the helper binary.
 - **Mode Isolation**: `CleanupMode.LEFTOVER_APPDATA` scans app-data roots against installed app/driver tokens; `CleanupMode.EMPTY_FOLDERS` walks only the selected drive and never descends into protected system trees.
+- **Registry Cleaning**: `CleanupMode.REGISTRY_CLEANING` uses `WindowsRegistryCleaner` (JNA) against targeted roots only (Uninstall, Run, SharedDLLs, MuiCache, App Paths) — never a full-hive walk. Flag only references whose executable/folder is verifiably missing; blank `InstallLocation` on MSI entries is not evidence. Every removal exports a `.reg` backup under `%LOCALAPPDATA%\KMPWinGet\registry-backups` via `reg.exe export` before deleting, and nothing is changed when the backup fails. Machine-wide entries may need administrator rights; report those failures per item instead of retrying silently.
 
 ### 7. Packaging & Native Helper Rules
 - **No PowerShell**: Windows-specific work must use direct native APIs, native executables, JNA, or the Rust helper. Do not reintroduce `powershell.exe` for WUA or filesystem operations.
