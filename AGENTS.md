@@ -46,7 +46,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │       ├── DriverRepositoryImpl.kt    # IDriverRepository implementation (Driver Store + WUA)
 │       ├── CleanupRepositoryImpl.kt   # ICleanupRepository scanning and Recycle Bin deletion
 │       └── SystemRepositoryImpl.kt    # ISystemRepository for disk space, cleanmgr, and diagnostics
-├── domain/
+├── domain/                            # commonMain: pure Kotlin, no platform APIs
 │   ├── model/
 │   │   ├── Package.kt                 # Core entity (supports local ARP & matched WinGet IDs)
 │   │   ├── DriverPackage.kt           # Driver Store entity & DriverClass taxonomy

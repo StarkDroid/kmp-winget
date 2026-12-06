@@ -1,6 +1,7 @@
 package com.velocity.kmpwinget.domain.model
 
-import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 enum class TaskStatus {
     QUEUED,
@@ -19,9 +20,17 @@ data class UpdateTask(
     val errorMessage: String? = null
 ) {
     companion object {
+        @OptIn(ExperimentalAtomicApi::class)
         private val idCounter = AtomicLong(0L)
 
-        fun nextTaskId(): Long = idCounter.incrementAndGet()
+        @OptIn(ExperimentalAtomicApi::class)
+        fun nextTaskId(): Long {
+            while (true) {
+                val current = idCounter.load()
+                val next = current + 1L
+                if (idCounter.compareAndSet(current, next)) return next
+            }
+        }
     }
 }
 
