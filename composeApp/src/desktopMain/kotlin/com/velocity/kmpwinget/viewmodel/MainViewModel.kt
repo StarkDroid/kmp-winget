@@ -34,7 +34,6 @@ import com.velocity.kmpwinget.domain.usecase.UpgradePackageUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -821,42 +820,30 @@ class MainViewModel(
             }
         }
 
-        // b) upgradesJob: coordinates updates across all sources before rendering
+        // b) upgradesJob: publish known updates first, then enrich with local app matches.
+        // Local app resolution can be slow (one catalog query per local app), so it must never
+        // block the Updates tab from showing the WinGet/MSStore results.
         upgradesJob?.cancel()
         upgradesJob = viewModelScope.launch {
             try {
-                // 1. Concurrently fetch WinGet upgrades
-                val wingetUpgradesDeferred = async(Dispatchers.IO) {
-                    try {
-                        var latestUpgrades: List<Package> = emptyList()
-                        getPackagesUseCase.execute(
-                            showUpgradesOnly = true,
-                            forceRefresh = forceRefresh
-                        ).collect { upgrades ->
-                            latestUpgrades = upgrades
-                        }
-                        latestUpgrades
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
-                }
-
-                // 2. Wait for packagesJob to stream installed packages completely
+                // Wait for the installed package list so the candidate set is complete.
                 packagesJob?.join()
 
-                // 3. Resolve local package updates from the full installed packages list
-                val currentPackages = _uiState.value.allPackages
-                val resolvedLocalApps = resolveLocalAppUpdates(currentPackages)
-
-                // 4. Await WinGet upgrades
-                val wingetUpgrades = wingetUpgradesDeferred.await()
-
-                // 5. Update knownUpgradeMap with authoritative update versions from all sources
-                wingetUpgrades.forEach { upg ->
+                val baselineUpdates = _uiState.value.allPackages.filter { it.hasUpdate }
+                baselineUpdates.forEach { upg ->
                     if (!upg.availableVersion.isNullOrBlank()) {
                         knownUpgradeMap[upg.id] = upg.availableVersion
                     }
                 }
+
+                // Publish the fast results immediately. The tab shows this list while the local
+                // app scan continues; the spinner only remains when there is nothing to show yet.
+                publishUpdateState(baselineUpdates, emptyList(), checking = true)
+                refreshSystemStats()
+
+                // Enrich with local/ARP packages that need a catalog lookup.
+                val currentPackages = _uiState.value.allPackages
+                val resolvedLocalApps = resolveLocalAppUpdates(currentPackages)
                 val newlyUpgradedLocal = resolvedLocalApps.filter { it.hasUpdate }
                 newlyUpgradedLocal.forEach { pkg ->
                     if (!pkg.availableVersion.isNullOrBlank()) {
@@ -864,39 +851,7 @@ class MainViewModel(
                     }
                 }
 
-                val resolvedMap = newlyUpgradedLocal.associateBy { it.id }
-
-                // 6. Atomically update uiState: refresh allPackages, set upgradablePackages, and set isCheckingUpdates = false
-                _uiState.update { state ->
-                    val updatedAll = state.allPackages.map { pkg ->
-                        val resolved = resolvedMap[pkg.id]
-                        if (resolved != null) {
-                            pkg.copy(
-                                availableVersion = resolved.availableVersion,
-                                matchedWingetId = resolved.matchedWingetId
-                            )
-                        } else {
-                            val updateVer = knownUpgradeMap[pkg.id]
-                            if (!updateVer.isNullOrBlank() && pkg.availableVersion != updateVer) {
-                                pkg.copy(availableVersion = updateVer)
-                            } else {
-                                pkg
-                            }
-                        }
-                    }
-                    val dedupAll = PackageDeduplicator.deduplicate(updatedAll)
-                    val dedupWingetUpgrades = PackageDeduplicator.deduplicate(wingetUpgrades)
-                    val allUpdates = PackageDeduplicator.deduplicate(
-                        dedupWingetUpgrades + newlyUpgradedLocal + dedupAll.filter { it.hasUpdate }
-                    )
-
-                    state.copy(
-                        allPackages = dedupAll,
-                        upgradablePackages = allUpdates,
-                        isCheckingUpdates = false
-                    )
-                }
-                updateDisplayedPackages()
+                publishUpdateState(baselineUpdates, newlyUpgradedLocal, checking = false)
                 refreshSystemStats()
             } catch (e: CancellationException) {
                 throw e
@@ -933,6 +888,44 @@ class MainViewModel(
             } catch (_: Exception) {
             }
         }
+    }
+
+    private fun publishUpdateState(
+        baselineUpdates: List<Package>,
+        resolvedLocalApps: List<Package>,
+        checking: Boolean
+    ) {
+        _uiState.update { state ->
+            val resolvedMap = resolvedLocalApps.associateBy { it.id }
+            val updatedAll = state.allPackages.map { pkg ->
+                val resolved = resolvedMap[pkg.id]
+                if (resolved != null) {
+                    pkg.copy(
+                        availableVersion = resolved.availableVersion,
+                        matchedWingetId = resolved.matchedWingetId
+                    )
+                } else {
+                    val updateVer = knownUpgradeMap[pkg.id]
+                    if (!updateVer.isNullOrBlank() && pkg.availableVersion != updateVer) {
+                        pkg.copy(availableVersion = updateVer)
+                    } else {
+                        pkg
+                    }
+                }
+            }
+            val dedupAll = PackageDeduplicator.deduplicate(updatedAll)
+            val allUpdates = PackageDeduplicator.deduplicate(
+                baselineUpdates +
+                        resolvedLocalApps.filter { it.hasUpdate } +
+                        dedupAll.filter { it.hasUpdate }
+            )
+            state.copy(
+                allPackages = dedupAll,
+                upgradablePackages = allUpdates,
+                isCheckingUpdates = checking
+            )
+        }
+        updateDisplayedPackages()
     }
 
     private suspend fun resolveLocalAppUpdates(currentPackages: List<Package>): List<Package> {

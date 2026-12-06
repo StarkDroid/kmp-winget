@@ -273,6 +273,26 @@ fun MainScreen(
                                                     )
                                                 )
                                             }
+
+                                            if (targetTab == NavigationTab.UPGRADES_AVAILABLE &&
+                                                uiState.isCheckingUpdates &&
+                                                uiState.upgradablePackages.isNotEmpty()
+                                            ) {
+                                                Spacer(Modifier.width(10.dp))
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(10.dp),
+                                                    strokeWidth = 1.5.dp,
+                                                    color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+                                                )
+                                                Spacer(Modifier.width(5.dp))
+                                                Text(
+                                                    text = "Scanning local apps…",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontSize = 10.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                )
+                                            }
                                         }
 
                                         Text(
@@ -291,7 +311,10 @@ fun MainScreen(
                                     )
 
                                     // Table Content & Loading Indicators
-                                    if (targetTab == NavigationTab.UPGRADES_AVAILABLE && uiState.isCheckingUpdates) {
+                                    if (targetTab == NavigationTab.UPGRADES_AVAILABLE &&
+                                        uiState.isCheckingUpdates &&
+                                        uiState.upgradablePackages.isEmpty()
+                                    ) {
                                         Box(
                                             modifier = Modifier.fillMaxSize(),
                                             contentAlignment = Alignment.Center

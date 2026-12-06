@@ -23,12 +23,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 
 class PackageRepositoryImpl : IPackageRepository {
 
     private var cachedPackages: List<Package> = emptyList()
     private var cachedUpgrades: List<Package> = emptyList()
+
+    private data class CachedLocalResolution(val pkg: Package, val createdAt: Long)
+
+    private val localResolutionCache = ConcurrentHashMap<String, CachedLocalResolution>()
+    private val localResolutionTtlMs = 5 * 60 * 1000L
+
+    private fun localCacheKey(pkg: Package): String =
+        "${pkg.id}|${pkg.version}|${pkg.name.lowercase()}"
 
     override fun getInstalledPackages(forceRefresh: Boolean): Flow<List<Package>> = flow {
         if (!forceRefresh && cachedPackages.isNotEmpty()) {
@@ -104,7 +113,8 @@ class PackageRepositoryImpl : IPackageRepository {
 
     override suspend fun resolveUpdatesForLocalPackages(packages: List<Package>): List<Package> = withContext(Dispatchers.IO) {
         val eligible = packages.filter {
-            it.availableVersion.isNullOrBlank() &&
+            it.isLocal &&
+                    it.availableVersion.isNullOrBlank() &&
                     it.version.isNotBlank() &&
                     !it.version.contains("Unknown", ignoreCase = true)
         }
@@ -112,24 +122,41 @@ class PackageRepositoryImpl : IPackageRepository {
 
         val resolvedMap = mutableMapOf<String, Package>()
 
-        // Process in chunks of 4 concurrent coroutines for fast background resolution
-        eligible.chunked(4).forEach { chunk ->
+        // Local app resolution is network-bound. Run a wider batch than before and cache the
+        // result briefly so tab switches, refreshes and re-entering the app stay fast.
+        eligible.chunked(8).forEach { chunk ->
             coroutineScope {
                 val deferreds = chunk.map { pkg ->
                     async {
+                        val cacheKey = localCacheKey(pkg)
+                        localResolutionCache[cacheKey]?.let { cached ->
+                            if (System.currentTimeMillis() - cached.createdAt < localResolutionTtlMs) {
+                                return@async cached.pkg
+                            }
+                        }
+
                         try {
                             val cleanName = cleanNameForQuery(pkg.name)
                             if (cleanName.length < 2) return@async pkg
 
-                            // 1. Search in WinGet catalog
-                            var searchResult = WinGetExecutor.execute("search", "--count", "3", "-q", cleanName, "--accept-source-agreements", "--disable-interactivity")
+                            // Search the WinGet source only. Querying every source for every local
+                            // app is slower and more likely to return an unrelated Store match.
+                            var searchResult = WinGetExecutor.execute(
+                                "search", "--count", "3", "-q", cleanName,
+                                "--source", "winget",
+                                "--accept-source-agreements", "--disable-interactivity"
+                            )
                             var candidates = WinGetParser.parseListOutput(searchResult.stdout)
 
                             // Fallback to first word if multi-word name returned no candidates
                             if (candidates.isEmpty() && cleanName.contains(" ")) {
                                 val firstWord = cleanName.substringBefore(" ").trim()
                                 if (firstWord.length >= 3) {
-                                    searchResult = WinGetExecutor.execute("search", "--count", "3", "-q", firstWord, "--accept-source-agreements", "--disable-interactivity")
+                                    searchResult = WinGetExecutor.execute(
+                                        "search", "--count", "3", "-q", firstWord,
+                                        "--source", "winget",
+                                        "--accept-source-agreements", "--disable-interactivity"
+                                    )
                                     candidates = WinGetParser.parseListOutput(searchResult.stdout)
                                 }
                             }
@@ -142,7 +169,11 @@ class PackageRepositoryImpl : IPackageRepository {
 
                             if (matched != null && VersionComparator.isNewer(current = pkg.version, available = matched.version)) {
                                 val fullId = if (matched.id.endsWith("…")) {
-                                    val showResult = WinGetExecutor.execute("show", "-q", cleanName, "--accept-source-agreements", "--disable-interactivity")
+                                    val showResult = WinGetExecutor.execute(
+                                        "show", "-q", cleanName,
+                                        "--source", "winget",
+                                        "--accept-source-agreements", "--disable-interactivity"
+                                    )
                                     val showDetails = WinGetParser.parseShowOutput(showResult.stdout)
                                     showDetails?.id ?: matched.id.removeSuffix("…")
                                 } else {
@@ -161,8 +192,10 @@ class PackageRepositoryImpl : IPackageRepository {
                         }
                     }
                 }
+                val resolvedAt = System.currentTimeMillis()
                 deferreds.awaitAll().forEach { resolvedPkg ->
                     resolvedMap[resolvedPkg.id] = resolvedPkg
+                    localResolutionCache[localCacheKey(resolvedPkg)] = CachedLocalResolution(resolvedPkg, resolvedAt)
                 }
             }
         }
