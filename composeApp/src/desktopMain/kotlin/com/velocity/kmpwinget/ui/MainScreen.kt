@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,9 +24,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velocity.kmpwinget.domain.model.NavigationTab
@@ -203,6 +206,8 @@ fun MainScreen(
                                 searchQuery = uiState.searchQuery,
                                 isScanning = uiState.isScanningDrivers,
                                 isRefreshing = uiState.isRefreshing,
+                                loadProgress = uiState.driverLoadProgress,
+                                loadStage = uiState.driverLoadStage,
                                 isDarkMode = isDarkMode,
                                 onSearchQueryChange = { viewModel.onIntent(MainUiIntent.UpdateSearchQuery(it)) },
                                 onClassFilterChange = { viewModel.onIntent(MainUiIntent.FilterDriversByClass(it)) },
@@ -278,15 +283,17 @@ fun MainScreen(
                                                 uiState.isCheckingUpdates &&
                                                 uiState.upgradablePackages.isNotEmpty()
                                             ) {
+                                                val localPercent = (uiState.updateScanProgress.coerceIn(0f, 1f) * 100).toInt()
                                                 Spacer(Modifier.width(10.dp))
                                                 CircularProgressIndicator(
-                                                    modifier = Modifier.size(10.dp),
+                                                    progress = { uiState.updateScanProgress.coerceIn(0f, 1f) },
+                                                    modifier = Modifier.size(12.dp),
                                                     strokeWidth = 1.5.dp,
                                                     color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
                                                 )
                                                 Spacer(Modifier.width(5.dp))
                                                 Text(
-                                                    text = "Scanning local apps…",
+                                                    text = "Scanning local apps $localPercent%",
                                                     style = MaterialTheme.typography.labelSmall.copy(
                                                         fontSize = 10.sp,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -315,67 +322,23 @@ fun MainScreen(
                                         uiState.isCheckingUpdates &&
                                         uiState.upgradablePackages.isEmpty()
                                     ) {
-                                        Box(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.Center
-                                            ) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(36.dp),
-                                                    color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight,
-                                                    strokeWidth = 3.dp
-                                                )
-                                                Spacer(Modifier.height(16.dp))
-                                                Text(
-                                                    text = "Checking for available updates...",
-                                                    style = MaterialTheme.typography.titleMedium.copy(
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.onSurface
-                                                    )
-                                                )
-                                                Spacer(Modifier.height(4.dp))
-                                                Text(
-                                                    text = "Scanning WinGet catalog and local applications",
-                                                    style = MaterialTheme.typography.bodySmall.copy(
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                )
-                                            }
-                                        }
+                                        TabLoadingPanel(
+                                            title = "Checking for available updates...",
+                                            stage = uiState.updateScanStage.ifBlank {
+                                                "Scanning WinGet and local applications"
+                                            },
+                                            progress = uiState.updateScanProgress,
+                                            isDarkMode = isDarkMode
+                                        )
                                     } else if (uiState.displayedPackages.isEmpty() && uiState.isRefreshing) {
-                                        Box(
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.Center
-                                            ) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(36.dp),
-                                                    color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight,
-                                                    strokeWidth = 3.dp
-                                                )
-                                                Spacer(Modifier.height(16.dp))
-                                                Text(
-                                                    text = "Loading installed applications...",
-                                                    style = MaterialTheme.typography.titleMedium.copy(
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.onSurface
-                                                    )
-                                                )
-                                                Spacer(Modifier.height(4.dp))
-                                                Text(
-                                                    text = "Discovering packages and software metadata",
-                                                    style = MaterialTheme.typography.bodySmall.copy(
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                )
-                                            }
-                                        }
+                                        TabLoadingPanel(
+                                            title = "Loading installed applications...",
+                                            stage = uiState.packageLoadStage.ifBlank {
+                                                "Discovering packages and software metadata"
+                                            },
+                                            progress = uiState.packageLoadProgress,
+                                            isDarkMode = isDarkMode
+                                        )
                                     } else if (uiState.displayedPackages.isEmpty()) {
                                         EmptyStateView(
                                             activeTab = targetTab,
@@ -487,6 +450,62 @@ fun MainScreen(
                 onUninstall = { pkgToUninstall ->
                     viewModel.onIntent(MainUiIntent.RequestUninstall(pkgToUninstall))
                 }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabLoadingPanel(
+    title: String,
+    stage: String,
+    progress: Float,
+    isDarkMode: Boolean
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    val accent = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 380.dp)
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = stage,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
+                textAlign = TextAlign.Center
+            )
+            LinearProgressIndicator(
+                progress = { clamped },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = accent,
+                trackColor = if (isDarkMode) Color(0x22FFFFFF) else Color(0x14000000)
+            )
+            Text(
+                text = "${(clamped * 100).toInt()}%",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = accent
+                )
             )
         }
     }

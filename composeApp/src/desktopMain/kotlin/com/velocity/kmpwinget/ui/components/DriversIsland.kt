@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velocity.kmpwinget.domain.model.DriverClass
@@ -46,6 +47,8 @@ fun DriversIsland(
     searchQuery: String,
     isScanning: Boolean,
     isRefreshing: Boolean,
+    loadProgress: Float,
+    loadStage: String,
     isDarkMode: Boolean,
     onSearchQueryChange: (String) -> Unit,
     onClassFilterChange: (DriverClass?) -> Unit,
@@ -309,6 +312,47 @@ fun DriversIsland(
                 color = if (isDarkMode) AppColors.islandStrokeDark else AppColors.islandStrokeLight
             )
 
+            if (loadProgress < 1f && displayedDrivers.isNotEmpty()) {
+                val clamped = loadProgress.coerceIn(0f, 1f)
+                val accent = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = loadStage.ifBlank { "Checking Windows Update for driver updates" },
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "${(clamped * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = accent
+                            )
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { clamped },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp)),
+                        color = accent,
+                        trackColor = if (isDarkMode) Color(0x22FFFFFF) else Color(0x14000000)
+                    )
+                }
+            }
+
             // Section 2: Table Column Header Row
             Row(
                 modifier = Modifier
@@ -361,21 +405,20 @@ fun DriversIsland(
             )
 
             // Section 3: Driver Rows List or Empty / Loading State
-            if (displayedDrivers.isEmpty() && isRefreshing) {
+            if (displayedDrivers.isEmpty() && loadProgress < 1f) {
+                val clamped = loadProgress.coerceIn(0f, 1f)
+                val accent = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
+                        modifier = Modifier
+                            .widthIn(max = 360.dp)
+                            .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(36.dp),
-                            color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight,
-                            strokeWidth = 3.dp
-                        )
-                        Spacer(Modifier.height(16.dp))
                         Text(
                             text = "Enumerating device drivers...",
                             style = MaterialTheme.typography.titleMedium.copy(
@@ -383,11 +426,28 @@ fun DriversIsland(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         )
-                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Scanning OEM INF repository and hardware state",
+                            text = loadStage.ifBlank {
+                                "Scanning the OEM INF repository and hardware state"
+                            },
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                        LinearProgressIndicator(
+                            progress = { clamped },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp)),
+                            color = accent,
+                            trackColor = if (isDarkMode) Color(0x22FFFFFF) else Color(0x14000000)
+                        )
+                        Text(
+                            text = "${(clamped * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = accent
                             )
                         )
                     }

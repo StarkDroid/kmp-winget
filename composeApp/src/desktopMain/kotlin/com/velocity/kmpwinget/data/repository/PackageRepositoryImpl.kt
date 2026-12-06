@@ -23,6 +23,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 
@@ -31,13 +39,84 @@ class PackageRepositoryImpl : IPackageRepository {
     private var cachedPackages: List<Package> = emptyList()
     private var cachedUpgrades: List<Package> = emptyList()
 
-    private data class CachedLocalResolution(val pkg: Package, val createdAt: Long)
+    private data class CachedLocalResolution(
+        val availableVersion: String?,
+        val matchedWingetId: String?,
+        val createdAt: Long,
+        val fromDisk: Boolean = false
+    )
 
     private val localResolutionCache = ConcurrentHashMap<String, CachedLocalResolution>()
     private val localResolutionTtlMs = 5 * 60 * 1000L
+    private val persistedResolutionTtlMs = 12 * 60 * 60 * 1000L
+
+    private val localCacheFile: File by lazy {
+        val root = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
+            ?: System.getProperty("user.home")
+        File(root, "KMPWinGet/local-update-cache.json")
+    }
+
+    @Volatile
+    private var diskCacheLoaded = false
 
     private fun localCacheKey(pkg: Package): String =
         "${pkg.id}|${pkg.version}|${pkg.name.lowercase()}"
+
+    private fun ensurePersistedCacheLoaded() {
+        if (diskCacheLoaded) return
+
+        synchronized(this) {
+            if (diskCacheLoaded) return
+            diskCacheLoaded = true
+
+            try {
+                if (!localCacheFile.isFile) return
+                val root = Json.parseToJsonElement(localCacheFile.readText()).jsonObject
+                val entries = root["entries"]?.jsonObject ?: return
+                val now = System.currentTimeMillis()
+
+                entries.forEach { (key, element) ->
+                    val entry = element.jsonObject
+                    val cachedAt = entry["at"]?.jsonPrimitive?.longOrNull ?: return@forEach
+                    if (now - cachedAt > persistedResolutionTtlMs) return@forEach
+
+                    localResolutionCache[key] = CachedLocalResolution(
+                        availableVersion = entry["availableVersion"]?.jsonPrimitive?.contentOrNull,
+                        matchedWingetId = entry["matchedWingetId"]?.jsonPrimitive?.contentOrNull,
+                        createdAt = cachedAt,
+                        fromDisk = true
+                    )
+                }
+            } catch (_: Throwable) {
+                // A corrupt cache must never block the update check.
+            }
+        }
+    }
+
+    private fun persistLocalCache() {
+        try {
+            val now = System.currentTimeMillis()
+            val root = buildJsonObject {
+                put("version", 1)
+                put("entries", buildJsonObject {
+                    localResolutionCache.forEach { (key, value) ->
+                        if (now - value.createdAt <= persistedResolutionTtlMs) {
+                            put(key, buildJsonObject {
+                                value.availableVersion?.let { put("availableVersion", it) }
+                                value.matchedWingetId?.let { put("matchedWingetId", it) }
+                                put("at", value.createdAt)
+                            })
+                        }
+                    }
+                })
+            }
+
+            localCacheFile.parentFile?.mkdirs()
+            localCacheFile.writeText(root.toString())
+        } catch (_: Throwable) {
+            // Cache is an optimisation only; disk errors are non-fatal.
+        }
+    }
 
     override fun getInstalledPackages(forceRefresh: Boolean): Flow<List<Package>> = flow {
         if (!forceRefresh && cachedPackages.isNotEmpty()) {
@@ -111,27 +190,48 @@ class PackageRepositoryImpl : IPackageRepository {
         emit(deduplicated)
     }.flowOn(Dispatchers.IO)
 
-    override suspend fun resolveUpdatesForLocalPackages(packages: List<Package>): List<Package> = withContext(Dispatchers.IO) {
+    override suspend fun resolveUpdatesForLocalPackages(
+        packages: List<Package>,
+        forceRefresh: Boolean,
+        onProgress: ((processed: Int, total: Int) -> Unit)?
+    ): List<Package> = withContext(Dispatchers.IO) {
+        if (forceRefresh) {
+            localResolutionCache.clear()
+            runCatching { localCacheFile.delete() }
+            diskCacheLoaded = true
+        } else {
+            ensurePersistedCacheLoaded()
+        }
+
         val eligible = packages.filter {
             it.isLocal &&
                     it.availableVersion.isNullOrBlank() &&
                     it.version.isNotBlank() &&
                     !it.version.contains("Unknown", ignoreCase = true)
         }
-        if (eligible.isEmpty()) return@withContext packages
+        if (eligible.isEmpty()) {
+            onProgress?.invoke(0, 0)
+            return@withContext packages
+        }
 
         val resolvedMap = mutableMapOf<String, Package>()
+        var processed = 0
+        onProgress?.invoke(0, eligible.size)
 
         // Local app resolution is network-bound. Run a wider batch than before and cache the
-        // result briefly so tab switches, refreshes and re-entering the app stay fast.
+        // result on disk so restarts stay fast too.
         eligible.chunked(8).forEach { chunk ->
             coroutineScope {
                 val deferreds = chunk.map { pkg ->
                     async {
                         val cacheKey = localCacheKey(pkg)
                         localResolutionCache[cacheKey]?.let { cached ->
-                            if (System.currentTimeMillis() - cached.createdAt < localResolutionTtlMs) {
-                                return@async cached.pkg
+                            val ttl = if (cached.fromDisk) persistedResolutionTtlMs else localResolutionTtlMs
+                            if (System.currentTimeMillis() - cached.createdAt < ttl) {
+                                return@async pkg.copy(
+                                    availableVersion = cached.availableVersion ?: pkg.availableVersion,
+                                    matchedWingetId = cached.matchedWingetId ?: pkg.matchedWingetId
+                                )
                             }
                         }
 
@@ -195,11 +295,19 @@ class PackageRepositoryImpl : IPackageRepository {
                 val resolvedAt = System.currentTimeMillis()
                 deferreds.awaitAll().forEach { resolvedPkg ->
                     resolvedMap[resolvedPkg.id] = resolvedPkg
-                    localResolutionCache[localCacheKey(resolvedPkg)] = CachedLocalResolution(resolvedPkg, resolvedAt)
+                    localResolutionCache[localCacheKey(resolvedPkg)] = CachedLocalResolution(
+                        availableVersion = resolvedPkg.availableVersion,
+                        matchedWingetId = resolvedPkg.matchedWingetId,
+                        createdAt = resolvedAt
+                    )
                 }
             }
+
+            processed = (processed + chunk.size).coerceAtMost(eligible.size)
+            onProgress?.invoke(processed, eligible.size)
         }
 
+        persistLocalCache()
         PackageDeduplicator.deduplicate(packages.map { resolvedMap[it.id] ?: it })
     }
 
