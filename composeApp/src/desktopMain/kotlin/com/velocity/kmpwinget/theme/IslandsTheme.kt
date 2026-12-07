@@ -12,10 +12,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.twotone.Delete
-import androidx.compose.material.icons.twotone.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -267,7 +263,7 @@ fun IslandRoundedCheckbox(
     ) {
         if (checked) {
             Icon(
-                imageVector = Icons.Filled.Check,
+                imageVector = AppIcons.Check,
                 contentDescription = if (checked) "Checked" else "Unchecked",
                 tint = if (isDarkMode) Color.Black else Color.White,
                 modifier = Modifier.size(size * 0.72f)
@@ -285,7 +281,7 @@ fun UpdateUnderglowButton(
     onClick: () -> Unit,
     isDarkMode: Boolean,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = Icons.TwoTone.Download
+    icon: ImageVector? = AppIcons.Download
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -381,7 +377,7 @@ fun DeleteUnderglowButton(
             horizontalArrangement = Arrangement.Center
         ) {
             Icon(
-                imageVector = Icons.TwoTone.Delete,
+                imageVector = AppIcons.Delete,
                 contentDescription = text ?: "Uninstall",
                 modifier = Modifier.size(15.dp),
                 tint = dangerContent

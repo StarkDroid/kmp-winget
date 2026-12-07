@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,9 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.Delete
-import androidx.compose.material.icons.twotone.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -75,7 +74,7 @@ fun ConfirmCleanupDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.TwoTone.Warning,
+                        imageVector = AppIcons.Warning,
                         contentDescription = "Warning",
                         modifier = Modifier.size(26.dp),
                         tint = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
@@ -158,7 +157,7 @@ fun ConfirmCleanupDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.TwoTone.Warning,
+                            imageVector = AppIcons.Warning,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = if (isDarkMode) Color(0xFFFCD34D) else Color(0xFFB45309)
@@ -238,7 +237,7 @@ fun ConfirmCleanupDialog(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = Icons.TwoTone.Delete,
+                                imageVector = AppIcons.Delete,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                                 tint = AppColors.onDangerSolid

@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -10,11 +12,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.twotone.OpenInNew
-import androidx.compose.material.icons.twotone.Description
-import androidx.compose.material.icons.twotone.Folder
-import androidx.compose.material.icons.twotone.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -132,9 +129,9 @@ fun CleanupTableRow(
             ) {
                 Icon(
                     imageVector = when {
-                        item.registryTarget != null -> Icons.TwoTone.Tune
-                        item.isDirectory -> Icons.TwoTone.Folder
-                        else -> Icons.TwoTone.Description
+                        item.registryTarget != null -> AppIcons.Tune
+                        item.isDirectory -> AppIcons.Folder
+                        else -> AppIcons.Description
                     },
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
@@ -217,7 +214,7 @@ fun CleanupTableRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.TwoTone.OpenInNew,
+                    imageVector = AppIcons.OpenInNew,
                     contentDescription = if (item.registryTarget != null) {
                         "Open Registry Editor"
                     } else {

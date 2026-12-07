@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -9,10 +11,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.twotone.ArrowForward
-import androidx.compose.material.icons.automirrored.twotone.VolumeUp
-import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -170,7 +168,7 @@ fun DriverTableRow(
                         )
                         Spacer(Modifier.width(4.dp))
                         Icon(
-                            imageVector = Icons.AutoMirrored.TwoTone.ArrowForward,
+                            imageVector = AppIcons.ArrowForward,
                             contentDescription = null,
                             modifier = Modifier.size(11.dp),
                             tint = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
@@ -218,7 +216,7 @@ fun DriverTableRow(
                         text = "Update Driver",
                         onClick = onUpdate,
                         isDarkMode = isDarkMode,
-                        icon = Icons.TwoTone.Download
+                        icon = AppIcons.Download
                     )
                 } else {
                     Box(
@@ -230,7 +228,7 @@ fun DriverTableRow(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.TwoTone.Refresh,
+                                imageVector = AppIcons.Refresh,
                                 contentDescription = "Scan for driver update",
                                 modifier = Modifier.size(15.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -285,12 +283,12 @@ private fun getDriverCategoryVisuals(driverClass: DriverClass, isDarkMode: Boole
     val palette = driverClassPalette(driverClass, isDarkMode)
     val gradient = Brush.linearGradient(listOf(palette.gradientStart, palette.gradientEnd))
     return when (driverClass) {
-        DriverClass.DISPLAY -> Pair(Icons.TwoTone.Monitor, gradient)
-        DriverClass.NETWORK -> Pair(Icons.TwoTone.Wifi, gradient)
-        DriverClass.AUDIO -> Pair(Icons.AutoMirrored.TwoTone.VolumeUp, gradient)
-        DriverClass.BLUETOOTH -> Pair(Icons.TwoTone.Bluetooth, gradient)
-        DriverClass.SYSTEM -> Pair(Icons.TwoTone.Memory, gradient)
-        DriverClass.PERIPHERALS -> Pair(Icons.TwoTone.Keyboard, gradient)
-        DriverClass.OTHER -> Pair(Icons.TwoTone.DeveloperBoard, gradient)
+        DriverClass.DISPLAY -> Pair(AppIcons.Monitor, gradient)
+        DriverClass.NETWORK -> Pair(AppIcons.Wifi, gradient)
+        DriverClass.AUDIO -> Pair(AppIcons.VolumeUp, gradient)
+        DriverClass.BLUETOOTH -> Pair(AppIcons.Bluetooth, gradient)
+        DriverClass.SYSTEM -> Pair(AppIcons.Memory, gradient)
+        DriverClass.PERIPHERALS -> Pair(AppIcons.Keyboard, gradient)
+        DriverClass.OTHER -> Pair(AppIcons.DeveloperBoard, gradient)
     }
 }

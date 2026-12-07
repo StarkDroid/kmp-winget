@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
@@ -15,15 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.ArrowDropDown
-import androidx.compose.material.icons.twotone.CheckCircle
-import androidx.compose.material.icons.twotone.CleaningServices
-import androidx.compose.material.icons.twotone.Clear
-import androidx.compose.material.icons.twotone.FolderOff
-import androidx.compose.material.icons.twotone.Search
-import androidx.compose.material.icons.twotone.Storage
-import androidx.compose.material.icons.twotone.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -247,7 +240,7 @@ private fun CleanupToolbar(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.TwoTone.CleaningServices,
+                    imageVector = AppIcons.CleaningServices,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                     tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
@@ -291,7 +284,7 @@ private fun CleanupToolbar(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.TwoTone.Clear,
+                            imageVector = AppIcons.Clear,
                             contentDescription = "Cancel scan",
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.onSurface
@@ -315,7 +308,7 @@ private fun CleanupToolbar(
                     state.hasScannedCurrentMode -> "Rescan"
                     else -> "Scan"
                 },
-                icon = Icons.TwoTone.Search,
+                icon = AppIcons.Search,
                 onClick = onScan,
                 isDarkMode = isDarkMode
             )
@@ -533,7 +526,7 @@ private fun CleanupDrivePicker(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.TwoTone.Storage,
+                    imageVector = AppIcons.Storage,
                     contentDescription = "Drive",
                     modifier = Modifier.size(14.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -550,7 +543,7 @@ private fun CleanupDrivePicker(
                 )
                 Spacer(Modifier.width(4.dp))
                 Icon(
-                    imageVector = Icons.TwoTone.ArrowDropDown,
+                    imageVector = AppIcons.ArrowDropDown,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -616,7 +609,7 @@ private fun CleanupFilterField(
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(
-                imageVector = Icons.TwoTone.Search,
+                imageVector = AppIcons.Search,
                 contentDescription = "Filter",
                 modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -648,7 +641,7 @@ private fun CleanupFilterField(
 
             if (query.isNotEmpty()) {
                 Icon(
-                    imageVector = Icons.TwoTone.Clear,
+                    imageVector = AppIcons.Clear,
                     contentDescription = "Clear filter",
                     modifier = Modifier
                         .size(15.dp)
@@ -686,7 +679,7 @@ private fun CleanupResultBanner(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = if (isError) Icons.TwoTone.Warning else Icons.TwoTone.CheckCircle,
+            imageVector = if (isError) AppIcons.Warning else AppIcons.CheckCircle,
             contentDescription = null,
             modifier = Modifier.size(15.dp),
             tint = foreground
@@ -701,7 +694,7 @@ private fun CleanupResultBanner(
             )
         )
         Icon(
-            imageVector = Icons.TwoTone.Clear,
+            imageVector = AppIcons.Clear,
             contentDescription = "Dismiss",
             modifier = Modifier
                 .size(15.dp)
@@ -870,7 +863,7 @@ private fun CleanupPromptState(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.TwoTone.CleaningServices,
+                imageVector = AppIcons.CleaningServices,
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
                 tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
@@ -904,7 +897,7 @@ private fun CleanupPromptState(
 
         UpdateUnderglowButton(
             text = "Start Scan",
-            icon = Icons.TwoTone.Search,
+            icon = AppIcons.Search,
             onClick = onScan,
             isDarkMode = isDarkMode
         )
@@ -973,7 +966,7 @@ private fun CleanupEmptyResultState(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                imageVector = if (hasItems) Icons.TwoTone.Search else Icons.TwoTone.FolderOff,
+                imageVector = if (hasItems) AppIcons.Search else AppIcons.FolderOff,
                 contentDescription = null,
                 modifier = Modifier.size(38.dp),
                 tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight

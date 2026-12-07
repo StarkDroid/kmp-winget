@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -10,8 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -77,21 +77,21 @@ fun OperationDialog(
                 // Top Status Icon
                 val (icon, tint, isRotating) = when (result) {
                     is OperationResult.Loading -> Triple(
-                        Icons.TwoTone.Sync,
+                        AppIcons.Sync,
                         if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight,
                         true
                     )
                     is OperationResult.Success -> Triple(
-                        Icons.TwoTone.CheckCircle,
+                        AppIcons.CheckCircle,
                         if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight,
                         false
                     )
                     is OperationResult.Error -> Triple(
-                        Icons.TwoTone.Error,
+                        AppIcons.Error,
                         if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight,
                         false
                     )
-                    OperationResult.Idle -> Triple(Icons.TwoTone.Info, MaterialTheme.colorScheme.onSurface, false)
+                    OperationResult.Idle -> Triple(AppIcons.Info, MaterialTheme.colorScheme.onSurface, false)
                 }
 
                 Box(
@@ -207,7 +207,7 @@ fun OperationDialog(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            imageVector = if (isLogExpanded) Icons.TwoTone.ExpandLess else Icons.TwoTone.ExpandMore,
+                            imageVector = if (isLogExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight

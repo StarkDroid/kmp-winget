@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -17,9 +19,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.twotone.Sort
-import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -89,31 +88,31 @@ fun NavControlsIsland(
         val tabs = listOf(
             NavTabSpec(
                 title = "All Apps",
-                icon = Icons.TwoTone.Apps,
+                icon = AppIcons.Apps,
                 isSelected = activeTab == NavigationTab.ALL_PACKAGES,
                 onClick = { onTabSelected(NavigationTab.ALL_PACKAGES) }
             ),
             NavTabSpec(
                 title = "Updates",
-                icon = Icons.TwoTone.SystemUpdateAlt,
+                icon = AppIcons.SystemUpdateAlt,
                 isSelected = activeTab == NavigationTab.UPGRADES_AVAILABLE,
                 onClick = { onTabSelected(NavigationTab.UPGRADES_AVAILABLE) }
             ),
             NavTabSpec(
                 title = "Drivers",
-                icon = Icons.TwoTone.Memory,
+                icon = AppIcons.Memory,
                 isSelected = activeTab == NavigationTab.DRIVERS,
                 onClick = { onTabSelected(NavigationTab.DRIVERS) }
             ),
             NavTabSpec(
                 title = "Cleanup",
-                icon = Icons.TwoTone.CleaningServices,
+                icon = AppIcons.CleaningServices,
                 isSelected = activeTab == NavigationTab.CLEANUP,
                 onClick = { onTabSelected(NavigationTab.CLEANUP) }
             ),
             NavTabSpec(
                 title = "System",
-                icon = Icons.TwoTone.Build,
+                icon = AppIcons.Build,
                 isSelected = activeTab == NavigationTab.SYSTEM_TOOLS,
                 onClick = { onTabSelected(NavigationTab.SYSTEM_TOOLS) }
             )
@@ -170,7 +169,7 @@ fun NavControlsIsland(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(
-                            imageVector = Icons.TwoTone.Search,
+                            imageVector = AppIcons.Search,
                             contentDescription = "Search",
                             modifier = Modifier.size(17.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -205,7 +204,7 @@ fun NavControlsIsland(
 
                         if (query.isNotEmpty()) {
                             Icon(
-                                imageVector = Icons.TwoTone.Clear,
+                                imageVector = AppIcons.Clear,
                                 contentDescription = "Clear search",
                                 modifier = Modifier
                                     .size(16.dp)
@@ -230,7 +229,7 @@ fun NavControlsIsland(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.TwoTone.FilterList,
+                                imageVector = AppIcons.FilterList,
                                 contentDescription = "Filter",
                                 modifier = Modifier.size(15.dp),
                                 tint = if (sourceFilter != SourceFilterOption.ALL) {
@@ -249,7 +248,7 @@ fun NavControlsIsland(
                             )
                             Spacer(Modifier.width(4.dp))
                             Icon(
-                                imageVector = Icons.TwoTone.ArrowDropDown,
+                                imageVector = AppIcons.ArrowDropDown,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -299,7 +298,7 @@ fun NavControlsIsland(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.TwoTone.Sort,
+                                imageVector = AppIcons.Sort,
                                 contentDescription = "Sort",
                                 modifier = Modifier.size(15.dp),
                                 tint = MaterialTheme.colorScheme.onSurface
@@ -314,7 +313,7 @@ fun NavControlsIsland(
                             )
                             Spacer(Modifier.width(4.dp))
                             Icon(
-                                imageVector = Icons.TwoTone.ArrowDropDown,
+                                imageVector = AppIcons.ArrowDropDown,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -364,7 +363,7 @@ fun NavControlsIsland(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = if (isMultiSelectMode) Icons.TwoTone.CheckCircle else Icons.TwoTone.Checklist,
+                            imageVector = if (isMultiSelectMode) AppIcons.CheckCircle else AppIcons.Checklist,
                             contentDescription = "Select Mode",
                             modifier = Modifier.size(15.dp),
                             tint = if (isMultiSelectMode) {
@@ -393,7 +392,7 @@ fun NavControlsIsland(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.TwoTone.Refresh,
+                        imageVector = AppIcons.Refresh,
                         contentDescription = "Refresh",
                         modifier = Modifier
                             .size(16.dp)

@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,9 +12,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.Close
-import androidx.compose.material.icons.twotone.SelectAll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -96,7 +95,7 @@ fun SelectionBarIsland(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.TwoTone.SelectAll,
+                            imageVector = AppIcons.SelectAll,
                             contentDescription = null,
                             modifier = Modifier.size(15.dp),
                             tint = MaterialTheme.colorScheme.onSurface
@@ -143,7 +142,7 @@ fun SelectionBarIsland(
                         .padding(7.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.TwoTone.Close,
+                        imageVector = AppIcons.Close,
                         contentDescription = "Cancel",
                         modifier = Modifier.size(15.dp),
                         tint = MaterialTheme.colorScheme.onSurface

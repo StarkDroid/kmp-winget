@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -8,10 +10,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.ModeNight
-import androidx.compose.material.icons.twotone.SystemUpdateAlt
-import androidx.compose.material.icons.twotone.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -130,7 +128,7 @@ fun AppHeaderIsland(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.TwoTone.SystemUpdateAlt,
+                imageVector = AppIcons.SystemUpdateAlt,
                 contentDescription = "Check for app updates",
                 modifier = Modifier.size(18.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -148,7 +146,7 @@ fun AppHeaderIsland(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = if (isDarkMode) Icons.TwoTone.WbSunny else Icons.TwoTone.ModeNight,
+                imageVector = if (isDarkMode) AppIcons.WbSunny else AppIcons.ModeNight,
                 contentDescription = "Toggle Theme",
                 modifier = Modifier
                     .size(18.dp)
