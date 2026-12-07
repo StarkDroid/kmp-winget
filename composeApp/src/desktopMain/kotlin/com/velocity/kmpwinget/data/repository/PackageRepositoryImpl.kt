@@ -2,6 +2,7 @@ package com.velocity.kmpwinget.data.repository
 
 import com.velocity.kmpwinget.core.Formatting
 import com.velocity.kmpwinget.data.datasource.NativeUninstaller
+import com.velocity.kmpwinget.data.datasource.PackageIconResolver
 import com.velocity.kmpwinget.data.datasource.WinGetExecutor
 import com.velocity.kmpwinget.data.datasource.WinGetParser
 import com.velocity.kmpwinget.data.datasource.WindowsCleanupScanner
@@ -158,8 +159,12 @@ class PackageRepositoryImpl : IPackageRepository {
             }
 
             val deduplicated = PackageDeduplicator.deduplicate(combined)
-            cachedPackages = deduplicated
-            emit(deduplicated)
+            val arpSource = fastRegistryApps.ifEmpty {
+                cachedPackages.filter { it.isLocal }
+            }
+            val enriched = PackageIconResolver.enrich(deduplicated, arpSource)
+            cachedPackages = enriched
+            emit(enriched)
         } else if (cachedPackages.isNotEmpty()) {
             emit(cachedPackages)
         }

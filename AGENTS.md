@@ -40,6 +40,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │   │   ├── WindowsUpdateDriverScanner.kt # Windows Update Agent driver search
 │   │   ├── WindowsCleanupScanner.kt   # In-process fallback scanner when the helper is unavailable
 │   │   ├── WindowsRegistryCleaner.kt  # Targeted broken-reference registry scan with .reg backups
+│   │   ├── PackageIconResolver.kt     # Local icon resolution (ARP, shortcuts, WinGet/Scoop dirs)
 │   │   └── WindowsHardwareMonitor.kt  # Live CPU/RAM/network telemetry via Win32 + JNA
 │   └── repository/
 │       ├── PackageRepositoryImpl.kt   # IPackageRepository implementation with caching & local update matching
