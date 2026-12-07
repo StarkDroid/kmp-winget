@@ -91,7 +91,7 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │   ├── Color.kt                       # Material 3 & Islands color definitions
 │   ├── ColorScheme.kt                 # Light and Dark Material 3 color schemes
 │   ├── IslandsTheme.kt                # Modifier.islandContainer, tabUnderglow, subtleIslandControl
-│   ├── AppIcons.kt                    # Vendored subset of Material icons actually used (no icons library)
+│   ├── AppIcons.kt                    # Vendored HugeIcons stroke-rounded subset actually used (MIT)
 │   ├── Theme.kt                       # AppTheme and ThemeState.isDarkMode toggle
 │   └── Typography.kt                  # AppTypography (Lato fonts)
 ├── ui/

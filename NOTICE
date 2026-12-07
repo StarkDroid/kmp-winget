@@ -13,9 +13,9 @@ This product includes third-party software under separate licenses:
     Copyright Google LLC and contributors
     Licensed under the Apache License, Version 2.0
 
-  Material icon path data (vendored subset in theme/AppIcons.kt)
-    Copyright Google LLC
-    Licensed under the Apache License, Version 2.0
+  HugeIcons free stroke-rounded icons (vendored in theme/AppIcons.kt)
+    Copyright (c) 2025 Hugeicons
+    Licensed under the MIT License
 
   Koin
     Copyright the Koin contributors
@@ -42,6 +42,8 @@ Font License 1.1 follow.
 ================================================================================
 
 MIT License
+
+Copyright (c) 2025 Hugeicons
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
