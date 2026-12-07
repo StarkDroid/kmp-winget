@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
@@ -8,13 +10,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.twotone.ArrowForward
-import androidx.compose.material.icons.automirrored.twotone.OpenInNew
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -442,7 +437,7 @@ private fun VersionStatusCard(
                     }
                 } else {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = AppIcons.Check,
                         contentDescription = "Up to date",
                         modifier = Modifier.size(16.dp),
                         tint = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
@@ -464,7 +459,7 @@ private fun VersionStatusCard(
                     )
 
                     Icon(
-                        imageVector = Icons.AutoMirrored.TwoTone.ArrowForward,
+                        imageVector = AppIcons.ArrowForward,
                         contentDescription = null,
                         modifier = Modifier.size(13.dp),
                         tint = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
@@ -507,7 +502,7 @@ private fun OverviewSection(
     details: PackageDetails,
     isDarkMode: Boolean
 ) {
-    SectionContainer(title = "Overview", icon = Icons.TwoTone.Info, isDarkMode = isDarkMode) {
+    SectionContainer(title = "Overview", icon = AppIcons.Info, isDarkMode = isDarkMode) {
         val desc = details.description?.trim()
         if (!desc.isNullOrBlank()) {
             Text(
@@ -538,7 +533,7 @@ private fun SecurityIntegritySection(
 ) {
     SectionContainer(
         title = "Security & Integrity",
-        icon = Icons.TwoTone.Shield,
+        icon = AppIcons.Shield,
         isDarkMode = isDarkMode
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -608,7 +603,7 @@ private fun SecurityIntegritySection(
             if (!details.installerUrl.isNullOrBlank()) {
                 LinkButton(
                     text = "Direct Installer Download",
-                    icon = Icons.TwoTone.Download,
+                    icon = AppIcons.Download,
                     onClick = { openBrowser(details.installerUrl) },
                     isDarkMode = isDarkMode
                 )
@@ -624,7 +619,7 @@ private fun ReleaseNotesSection(
 ) {
     SectionContainer(
         title = "Release Notes & Changelog",
-        icon = Icons.TwoTone.Description,
+        icon = AppIcons.Description,
         isDarkMode = isDarkMode
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -651,7 +646,7 @@ private fun ReleaseNotesSection(
             if (!details.releaseNotesUrl.isNullOrBlank()) {
                 LinkButton(
                     text = "View Online Changelog",
-                    icon = Icons.AutoMirrored.TwoTone.OpenInNew,
+                    icon = AppIcons.OpenInNew,
                     onClick = { openBrowser(details.releaseNotesUrl) },
                     isDarkMode = isDarkMode
                 )
@@ -667,7 +662,7 @@ private fun PublisherLicenseSection(
 ) {
     SectionContainer(
         title = "Publisher & License",
-        icon = Icons.TwoTone.Business,
+        icon = AppIcons.Business,
         isDarkMode = isDarkMode
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -730,7 +725,7 @@ private fun PublisherLicenseSection(
                             modifier = Modifier.size(28.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.TwoTone.OpenInNew,
+                                imageVector = AppIcons.OpenInNew,
                                 contentDescription = "Open License",
                                 modifier = Modifier.size(15.dp),
                                 tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
@@ -762,7 +757,7 @@ private fun TagsSection(
 ) {
     SectionContainer(
         title = "Tags & Categories",
-        icon = Icons.TwoTone.LocalOffer,
+        icon = AppIcons.LocalOffer,
         isDarkMode = isDarkMode
     ) {
         FlowRow(
@@ -951,7 +946,7 @@ private fun LinkButton(
         }
 
         Icon(
-            imageVector = Icons.AutoMirrored.TwoTone.OpenInNew,
+            imageVector = AppIcons.OpenInNew,
             contentDescription = "Open",
             modifier = Modifier.size(13.dp),
             tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
@@ -994,7 +989,7 @@ private fun LinkRow(
         }
 
         Icon(
-            imageVector = Icons.AutoMirrored.TwoTone.OpenInNew,
+            imageVector = AppIcons.OpenInNew,
             contentDescription = "Open",
             modifier = Modifier.size(14.dp),
             tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
@@ -1026,14 +1021,14 @@ private fun CopyIconButton(
     ) {
         if (copied) {
             Icon(
-                imageVector = Icons.Default.Check,
+                imageVector = AppIcons.Check,
                 contentDescription = "Copied",
                 modifier = Modifier.size(13.dp),
                 tint = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
             )
         } else {
             Icon(
-                imageVector = Icons.Default.ContentCopy,
+                imageVector = AppIcons.ContentCopy,
                 contentDescription = tooltip,
                 modifier = Modifier.size(13.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1069,7 +1064,7 @@ private fun CloseIconButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Default.Close,
+            imageVector = AppIcons.Close,
             contentDescription = "Close",
             modifier = Modifier.size(16.dp),
             tint = MaterialTheme.colorScheme.onSurface

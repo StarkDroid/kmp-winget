@@ -39,6 +39,12 @@ class CleanupUseCase(
         return cleanupRepository.scanEmptyFolderChains(driveRoot, onProgress)
     }
 
+    suspend fun findRegistryIssues(
+        onProgress: (CleanupScanProgress) -> Unit
+    ): List<CleanupItem> {
+        return cleanupRepository.scanRegistryIssues(onProgress)
+    }
+
     suspend fun deleteItems(
         items: List<CleanupItem>,
         onProgress: (String) -> Unit

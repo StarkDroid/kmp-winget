@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,8 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -107,7 +107,7 @@ fun ConfirmUninstallDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.TwoTone.Delete,
+                        imageVector = AppIcons.Delete,
                         contentDescription = "Warning",
                         modifier = Modifier.size(26.dp),
                         tint = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight

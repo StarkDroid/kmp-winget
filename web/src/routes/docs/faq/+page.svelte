@@ -96,7 +96,11 @@
 			items: [
 				{
 					q: 'Will cleanup delete files permanently?',
-					a: 'No. Confirmed items are moved to the Recycle Bin. Protected paths, reparse points and system directories are skipped.'
+					a: 'No. Confirmed file items are moved to the Recycle Bin, and registry entries are exported to a restorable .reg backup before removal. Protected paths, reparse points and system directories are skipped.'
+				},
+				{
+					q: 'Is registry cleaning safe?',
+					a: 'It only flags references whose executable or folder no longer exists (orphaned uninstall entries, dead startup commands, stale SharedDLLs/MuiCache/App Paths entries), backs every entry up to a .reg file first, and waits for your explicit selection. Machine-wide entries may require administrator rights; anything that cannot be backed up is left untouched.'
 				},
 				{
 					q: 'What do the safety tags mean?',

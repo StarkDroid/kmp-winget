@@ -9,10 +9,6 @@ import kotlinx.coroutines.flow.Flow
 class BatchOperationUseCase(
     private val packageRepository: IPackageRepository
 ) {
-    suspend fun upgradeMultiple(packages: List<Package>): Flow<OperationResult> {
-        return packageRepository.upgradeMultiplePackages(packages)
-    }
-
     suspend fun uninstallMultiple(
         packages: List<Package>,
         options: UninstallOptions = UninstallOptions()

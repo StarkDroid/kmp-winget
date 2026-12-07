@@ -9,6 +9,7 @@ data class CleanupUiState(
     val mode: CleanupMode = CleanupMode.LEFTOVER_APPDATA,
     val leftoverItems: List<CleanupItem> = emptyList(),
     val emptyFolderItems: List<CleanupItem> = emptyList(),
+    val registryItems: List<CleanupItem> = emptyList(),
     val selectedIds: Set<String> = emptySet(),
     val filterQuery: String = "",
     val safetyFilter: CleanupSafety? = null,
@@ -19,6 +20,7 @@ data class CleanupUiState(
     val selectedDriveRoot: String? = null,
     val hasScannedLeftovers: Boolean = false,
     val hasScannedEmptyFolders: Boolean = false,
+    val hasScannedRegistry: Boolean = false,
     val showDeleteConfirm: Boolean = false,
     val resultMessage: String? = null,
     val resultIsError: Boolean = false
@@ -27,6 +29,7 @@ data class CleanupUiState(
         get() = when (mode) {
             CleanupMode.LEFTOVER_APPDATA -> leftoverItems
             CleanupMode.EMPTY_FOLDERS -> emptyFolderItems
+            CleanupMode.REGISTRY_CLEANING -> registryItems
         }
 
     val visibleItems: List<CleanupItem>
@@ -75,11 +78,12 @@ data class CleanupUiState(
         get() = when (mode) {
             CleanupMode.LEFTOVER_APPDATA -> hasScannedLeftovers
             CleanupMode.EMPTY_FOLDERS -> hasScannedEmptyFolders
+            CleanupMode.REGISTRY_CLEANING -> hasScannedRegistry
         }
 
     val badgeCount: Int?
-        get() = if (hasScannedLeftovers || hasScannedEmptyFolders) {
-            leftoverItems.size + emptyFolderItems.size
+        get() = if (hasScannedLeftovers || hasScannedEmptyFolders || hasScannedRegistry) {
+            leftoverItems.size + emptyFolderItems.size + registryItems.size
         } else {
             null
         }

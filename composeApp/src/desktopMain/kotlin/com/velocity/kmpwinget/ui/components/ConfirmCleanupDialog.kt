@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,9 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.Delete
-import androidx.compose.material.icons.twotone.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -34,6 +33,7 @@ fun ConfirmCleanupDialog(
     itemCount: Int,
     totalBytes: Long,
     unsafeCount: Int,
+    isRegistryCleaning: Boolean,
     isDarkMode: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
@@ -74,7 +74,7 @@ fun ConfirmCleanupDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.TwoTone.Warning,
+                        imageVector = AppIcons.Warning,
                         contentDescription = "Warning",
                         modifier = Modifier.size(26.dp),
                         tint = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
@@ -84,7 +84,7 @@ fun ConfirmCleanupDialog(
                 Spacer(Modifier.height(16.dp))
 
                 Text(
-                    text = "Move Items to the Recycle Bin?",
+                    text = if (isRegistryCleaning) "Clean Registry Items?" else "Move Items to the Recycle Bin?",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -157,15 +157,20 @@ fun ConfirmCleanupDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.TwoTone.Warning,
+                            imageVector = AppIcons.Warning,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = if (isDarkMode) Color(0xFFFCD34D) else Color(0xFFB45309)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "$unsafeCount selected item(s) were recently used or are currently in use. " +
-                                "Review them before continuing.",
+                            text = if (isRegistryCleaning) {
+                                "$unsafeCount selected item(s) have weaker evidence or uncertainty. " +
+                                    "Review them before continuing."
+                            } else {
+                                "$unsafeCount selected item(s) were recently used or are currently in use. " +
+                                    "Review them before continuing."
+                            },
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 11.5.sp,
                                 lineHeight = 16.sp,
@@ -178,8 +183,15 @@ fun ConfirmCleanupDialog(
                 }
 
                 Text(
-                    text = "The selected folders and files will be moved to the Recycle Bin. " +
-                        "Nothing is permanently deleted, so you can restore an item later if it was still needed.",
+                    text = if (isRegistryCleaning) {
+                        "Each selected entry is first exported to a .reg backup under " +
+                            "KMPWinGet\\registry-backups in your local app data. Double-click a backup " +
+                            "file to restore an entry later. Machine-wide entries may require " +
+                            "administrator rights."
+                    } else {
+                        "The selected folders and files will be moved to the Recycle Bin. " +
+                            "Nothing is permanently deleted, so you can restore an item later if it was still needed."
+                    },
                     style = MaterialTheme.typography.bodyMedium.copy(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -225,14 +237,14 @@ fun ConfirmCleanupDialog(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = Icons.TwoTone.Delete,
+                                imageVector = AppIcons.Delete,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                                 tint = AppColors.onDangerSolid
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "Move to Recycle Bin",
+                                text = if (isRegistryCleaning) "Clean Registry" else "Move to Recycle Bin",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.onDangerSolid

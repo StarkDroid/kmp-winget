@@ -7,12 +7,13 @@
 <Seo title="Cleanup — KMP WinGet Docs" description={CLEANUP.description} path="/docs/cleanup/" />
 
 <p>
-	Cleanup finds disk space that uninstalled programs left behind and empty folder chains that
-	serve no purpose. It is deliberately conservative: every candidate is scored, nothing is
-	preselected, and confirmed items go to the Recycle Bin instead of being deleted outright.
+	Cleanup finds space that uninstalled programs left behind: leftover app data, empty folder
+	chains and broken registry references. It is deliberately conservative: every candidate is
+	scored, nothing is preselected, and file items go to the Recycle Bin instead of being deleted
+	outright.
 </p>
 
-<h2 id="modes">Two scan modes</h2>
+<h2 id="modes">Three scan modes</h2>
 <h3>Leftover app data</h3>
 <p>
 	Compares app-data roots against the names and publishers of the software you still have
@@ -34,6 +35,25 @@
 	Walks the drive you select and reports folder chains that contain no files. Protected system
 	trees are never entered, and the traversal is depth- and entry-capped so a huge drive cannot
 	hang the scan.
+</p>
+
+<h3>Registry cleaning</h3>
+<p>
+	Checks a small set of well-known registry roots for references to files that no longer exist:
+</p>
+<ul>
+	<li><strong>Uninstall entries</strong> whose uninstaller executable and install folder are gone.</li>
+	<li><strong>Startup commands</strong> in the Run keys that point to missing executables.</li>
+	<li><strong>Shared DLL tracking</strong> entries for files that no longer exist.</li>
+	<li><strong>MuiCache</strong> entries left behind by long-removed applications.</li>
+	<li><strong>App Paths</strong> shortcuts whose target executable is missing.</li>
+</ul>
+<p>
+	Unlike file cleanup, registry entries cannot go to the Recycle Bin. Before anything is
+	removed, the entry is exported to a <code>.reg</code> backup under
+	<code>%LOCALAPPDATA%\KMPWinGet\registry-backups</code>. Double-click a backup file to restore
+	the entry later. Machine-wide entries may require administrator rights; the result report
+	shows which items could not be removed.
 </p>
 
 <h2 id="scan">Run a scan</h2>
@@ -84,8 +104,8 @@
 	<Icon name="info" size={16} />
 	<div>
 		<strong>Recoverable on purpose</strong>
-		Nothing is deleted permanently. If a cleanup was too aggressive, restore the items from the
-		Recycle Bin.
+		Nothing is deleted permanently. File items can be restored from the Recycle Bin, and
+		registry entries from their <code>.reg</code> backups.
 	</div>
 </div>
 

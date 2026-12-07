@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -11,8 +13,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.twotone.ArrowForward
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -224,7 +224,7 @@ fun PackageTableRow(
                         )
                         Spacer(Modifier.width(4.dp))
                         Icon(
-                            imageVector = Icons.AutoMirrored.TwoTone.ArrowForward,
+                            imageVector = AppIcons.ArrowForward,
                             contentDescription = null,
                             modifier = Modifier.size(11.dp),
                             tint = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight

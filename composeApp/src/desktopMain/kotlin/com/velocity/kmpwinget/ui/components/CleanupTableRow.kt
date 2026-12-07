@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -10,10 +12,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.twotone.OpenInNew
-import androidx.compose.material.icons.twotone.Description
-import androidx.compose.material.icons.twotone.Folder
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +38,7 @@ import com.velocity.kmpwinget.theme.IslandRoundedCheckbox
 import com.velocity.kmpwinget.theme.subtleIslandControl
 
 @Composable
-fun CleanupTableHeader(isDarkMode: Boolean) {
+fun CleanupTableHeader(isRegistryMode: Boolean, isDarkMode: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -52,7 +50,7 @@ fun CleanupTableHeader(isDarkMode: Boolean) {
         Spacer(Modifier.width(8.dp))
 
         HeaderText(
-            text = "Folder / File",
+            text = if (isRegistryMode) "Registry Entry" else "Folder / File",
             modifier = Modifier.weight(1f)
         )
         HeaderText(
@@ -130,7 +128,11 @@ fun CleanupTableRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (item.isDirectory) Icons.TwoTone.Folder else Icons.TwoTone.Description,
+                    imageVector = when {
+                        item.registryTarget != null -> AppIcons.Tune
+                        item.isDirectory -> AppIcons.Folder
+                        else -> AppIcons.Description
+                    },
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = accent
@@ -212,8 +214,12 @@ fun CleanupTableRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.TwoTone.OpenInNew,
-                    contentDescription = "Open in Explorer",
+                    imageVector = AppIcons.OpenInNew,
+                    contentDescription = if (item.registryTarget != null) {
+                        "Open Registry Editor"
+                    } else {
+                        "Open in Explorer"
+                    },
                     modifier = Modifier.size(14.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )

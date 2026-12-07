@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,11 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.CheckCircle
-import androidx.compose.material.icons.twotone.CloudDownload
-import androidx.compose.material.icons.twotone.Error
-import androidx.compose.material.icons.twotone.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -82,7 +79,7 @@ fun UpdateDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.TwoTone.CloudDownload,
+                            imageVector = AppIcons.CloudDownload,
                             contentDescription = null,
                             modifier = Modifier.size(24.dp),
                             tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
@@ -123,7 +120,7 @@ fun UpdateDialog(
                     } else if (!isChecking && error == null && info != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.TwoTone.CheckCircle,
+                                imageVector = AppIcons.CheckCircle,
                                 contentDescription = null,
                                 modifier = Modifier.size(15.dp),
                                 tint = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
@@ -150,7 +147,7 @@ fun UpdateDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.TwoTone.Error,
+                            imageVector = AppIcons.Error,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
@@ -233,7 +230,7 @@ fun UpdateDialog(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.TwoTone.Refresh,
+                                imageVector = AppIcons.Refresh,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurface
@@ -254,7 +251,7 @@ fun UpdateDialog(
                     if (info?.isUpdateAvailable == true && !isDownloading) {
                         UpdateUnderglowButton(
                             text = "Update to v${info.latestVersion}",
-                            icon = Icons.TwoTone.CloudDownload,
+                            icon = AppIcons.CloudDownload,
                             onClick = onDownload,
                             isDarkMode = isDarkMode
                         )

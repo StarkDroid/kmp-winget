@@ -25,25 +25,6 @@ enum class DriverClass(val displayName: String) {
                 else -> OTHER
             }
         }
-
-        /**
-         * Resolves a driver class from the title of a Windows Update driver package,
-         * e.g. "Intel Corporation - Display - 31.0.101.5333".
-         */
-        fun fromUpdateTitle(title: String): DriverClass {
-            val lower = title.lowercase()
-            return when {
-                lower.contains("display") || lower.contains("graphics") || lower.contains("video") -> DISPLAY
-                lower.contains("network") || lower.contains("wi-fi") || lower.contains("wifi") ||
-                    lower.contains("ethernet") || lower.contains("wlan") -> NETWORK
-                lower.contains("audio") || lower.contains("media") || lower.contains("sound") -> AUDIO
-                lower.contains("bluetooth") -> BLUETOOTH
-                lower.contains("system") || lower.contains("chipset") || lower.contains("processor") -> SYSTEM
-                lower.contains("hid") || lower.contains("keyboard") || lower.contains("mouse") ||
-                    lower.contains("usb") || lower.contains("input") -> PERIPHERALS
-                else -> OTHER
-            }
-        }
     }
 }
 

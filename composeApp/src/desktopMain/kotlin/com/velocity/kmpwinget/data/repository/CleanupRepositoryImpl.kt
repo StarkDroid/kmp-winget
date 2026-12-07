@@ -2,6 +2,7 @@ package com.velocity.kmpwinget.data.repository
 
 import com.velocity.kmpwinget.data.datasource.WindowsCleanupHelper
 import com.velocity.kmpwinget.data.datasource.WindowsCleanupScanner
+import com.velocity.kmpwinget.data.datasource.WindowsRegistryCleaner
 import com.velocity.kmpwinget.domain.model.CleanupDeleteReport
 import com.velocity.kmpwinget.domain.model.CleanupFailure
 import com.velocity.kmpwinget.domain.model.CleanupItem
@@ -24,6 +25,12 @@ class CleanupRepositoryImpl : ICleanupRepository {
             ?: WindowsCleanupScanner.scanLeftoverAppData(activeAppNames, onProgress)
     }
 
+    override suspend fun scanRegistryIssues(
+        onProgress: (CleanupScanProgress) -> Unit
+    ): List<CleanupItem> = withContext(Dispatchers.IO) {
+        WindowsRegistryCleaner.scan(onProgress)
+    }
+
     override suspend fun findPackageAppData(pkg: Package): List<CleanupItem> = withContext(Dispatchers.IO) {
         WindowsCleanupScanner.scanPackageAppData(pkg, onProgress = {})
     }
@@ -43,12 +50,23 @@ class CleanupRepositoryImpl : ICleanupRepository {
         val deleted = mutableListOf<CleanupItem>()
         val failed = mutableListOf<CleanupFailure>()
         var reclaimedBytes = 0L
+        var backupLocation: String? = null
+
+        val registryItems = items.filter { it.registryTarget != null }
+        val fileItems = items.filter { it.registryTarget == null }
+        if (registryItems.isNotEmpty()) {
+            val outcome = WindowsRegistryCleaner.backupAndDelete(registryItems, onProgress)
+            deleted += outcome.deleted
+            failed += outcome.failed
+            backupLocation = outcome.backupDir?.absolutePath
+        }
+
         val removedRoots = mutableListOf<String>()
         val separator = java.io.File.separator
 
         // Remove parents before children so a selected folder chain does not
         // produce failures for subfolders that are already inside the bin.
-        val ordered = items.sortedBy { it.path.length }
+        val ordered = fileItems.sortedBy { it.path.length }
 
         ordered.forEachIndexed { index, item ->
             coroutineContext.ensureActive()
@@ -76,11 +94,17 @@ class CleanupRepositoryImpl : ICleanupRepository {
         CleanupDeleteReport(
             deleted = deleted,
             failed = failed,
-            reclaimedBytes = reclaimedBytes
+            reclaimedBytes = reclaimedBytes,
+            backupLocation = backupLocation
         )
     }
 
     override fun revealInExplorer(path: String): Boolean {
+        if (path.startsWith("HKEY_LOCAL_MACHINE", ignoreCase = true) ||
+            path.startsWith("HKEY_CURRENT_USER", ignoreCase = true)
+        ) {
+            return WindowsRegistryCleaner.openRegistryEditor()
+        }
         return WindowsFileActions.revealInExplorer(path)
     }
 }

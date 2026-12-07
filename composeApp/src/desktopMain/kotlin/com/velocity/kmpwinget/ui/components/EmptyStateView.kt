@@ -1,16 +1,13 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.CheckCircle
-import androidx.compose.material.icons.twotone.Clear
-import androidx.compose.material.icons.twotone.Refresh
-import androidx.compose.material.icons.twotone.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,7 +54,7 @@ fun EmptyStateView(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.TwoTone.SearchOff,
+                        imageVector = AppIcons.SearchOff,
                         contentDescription = null,
                         modifier = Modifier.size(32.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -98,7 +95,7 @@ fun EmptyStateView(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.TwoTone.Clear,
+                            imageVector = AppIcons.Clear,
                             contentDescription = null,
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.onSurface
@@ -130,7 +127,7 @@ fun EmptyStateView(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.TwoTone.CheckCircle,
+                        imageVector = AppIcons.CheckCircle,
                         contentDescription = null,
                         modifier = Modifier.size(36.dp),
                         tint = if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
@@ -168,7 +165,7 @@ fun EmptyStateView(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.TwoTone.Refresh,
+                            imageVector = AppIcons.Refresh,
                             contentDescription = null,
                             modifier = Modifier.size(15.dp),
                             tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
@@ -201,7 +198,7 @@ fun EmptyStateView(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.TwoTone.Refresh,
+                            imageVector = AppIcons.Refresh,
                             contentDescription = null,
                             modifier = Modifier.size(15.dp),
                             tint = MaterialTheme.colorScheme.onSurface
@@ -234,7 +231,7 @@ fun EmptyStateView(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.TwoTone.Refresh,
+                            imageVector = AppIcons.Refresh,
                             contentDescription = null,
                             modifier = Modifier.size(15.dp),
                             tint = MaterialTheme.colorScheme.onSurface

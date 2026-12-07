@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -20,8 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -107,7 +107,7 @@ fun BackgroundQueueIsland(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (queueState.isRunning) Icons.TwoTone.Sync else Icons.TwoTone.CheckCircle,
+                            imageVector = if (queueState.isRunning) AppIcons.Sync else AppIcons.CheckCircle,
                             contentDescription = null,
                             modifier = Modifier
                                 .size(18.dp)
@@ -156,7 +156,7 @@ fun BackgroundQueueIsland(
                             .padding(6.dp)
                     ) {
                         Icon(
-                            imageVector = if (queueState.isExpanded) Icons.TwoTone.ExpandLess else Icons.TwoTone.ExpandMore,
+                            imageVector = if (queueState.isExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
                             contentDescription = "Expand logs",
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurface
@@ -173,7 +173,7 @@ fun BackgroundQueueIsland(
                             .padding(6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.TwoTone.Close,
+                            imageVector = AppIcons.Close,
                             contentDescription = "Close",
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurface
@@ -278,17 +278,17 @@ private fun QueueTaskRow(task: UpdateTask, isDarkMode: Boolean) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         val (statusIcon, iconTint) = when (task.status) {
-            TaskStatus.QUEUED -> Pair(Icons.TwoTone.HourglassEmpty, MaterialTheme.colorScheme.onSurfaceVariant)
+            TaskStatus.QUEUED -> Pair(AppIcons.HourglassEmpty, MaterialTheme.colorScheme.onSurfaceVariant)
             TaskStatus.IN_PROGRESS -> Pair(
-                Icons.TwoTone.Sync,
+                AppIcons.Sync,
                 if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
             )
             TaskStatus.COMPLETED -> Pair(
-                Icons.TwoTone.CheckCircle,
+                AppIcons.CheckCircle,
                 if (isDarkMode) AppColors.upgradeAvailableDark else AppColors.upgradeAvailableLight
             )
             TaskStatus.FAILED -> Pair(
-                Icons.TwoTone.Error,
+                AppIcons.Error,
                 if (isDarkMode) AppColors.dangerRedDark else AppColors.dangerRedLight
             )
         }

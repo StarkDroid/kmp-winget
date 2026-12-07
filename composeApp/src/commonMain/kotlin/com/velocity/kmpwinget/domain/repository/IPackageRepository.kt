@@ -16,7 +16,6 @@ interface IPackageRepository {
     ): List<Package>
     suspend fun upgradePackage(packageId: String, packageName: String, matchedWingetId: String? = null): Flow<OperationResult>
     suspend fun uninstallPackage(pkg: Package, options: UninstallOptions = UninstallOptions()): Flow<OperationResult>
-    suspend fun upgradeMultiplePackages(packages: List<Package>): Flow<OperationResult>
     suspend fun uninstallMultiplePackages(
         packages: List<Package>,
         options: UninstallOptions = UninstallOptions()

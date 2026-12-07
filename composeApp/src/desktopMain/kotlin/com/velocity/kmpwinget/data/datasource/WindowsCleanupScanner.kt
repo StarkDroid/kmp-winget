@@ -789,6 +789,11 @@ object WindowsCleanupScanner {
             CleanupCategory.TEMP -> TEMP_SAFE_AFTER_DAYS
             CleanupCategory.EMPTY_FOLDER -> EMPTY_FOLDER_SAFE_AFTER_DAYS
             CleanupCategory.APP_DATA -> APP_DATA_SAFE_AFTER_DAYS
+            CleanupCategory.REGISTRY_UNINSTALL,
+            CleanupCategory.REGISTRY_STARTUP,
+            CleanupCategory.REGISTRY_SHARED_DLL,
+            CleanupCategory.REGISTRY_MUICACHE,
+            CleanupCategory.REGISTRY_APP_PATH -> APP_DATA_SAFE_AFTER_DAYS
         }
 
         return when {

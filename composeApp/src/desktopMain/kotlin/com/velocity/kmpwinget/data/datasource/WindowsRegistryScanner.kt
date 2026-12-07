@@ -4,9 +4,11 @@ import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
 import com.velocity.kmpwinget.domain.model.Package
 import com.velocity.kmpwinget.domain.model.PackageSource
+import com.velocity.kmpwinget.platform.WindowsIconLoader
 import com.velocity.kmpwinget.platform.WindowsNativeBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 object WindowsRegistryScanner {
 
@@ -94,6 +96,17 @@ object WindowsRegistryScanner {
                             Advapi32Util.registryGetStringValue(hKey, subPath, "InstallLocation").trim()
                         } else null
 
+                        val resolvedDisplayIcon = displayIcon?.let { raw ->
+                            val cleaned = WindowsIconLoader.cleanIconPath(raw)
+                            when {
+                                cleaned.isNullOrBlank() -> null
+                                File(cleaned).isAbsolute -> cleaned
+                                !installLocation.isNullOrBlank() ->
+                                    File(installLocation.trim().trim('"'), cleaned).path
+                                else -> cleaned
+                            }
+                        }
+
                         val sizeKb = if (Advapi32Util.registryValueExists(hKey, subPath, "EstimatedSize")) {
                             try {
                                 val size = Advapi32Util.registryGetIntValue(hKey, subPath, "EstimatedSize")
@@ -115,7 +128,7 @@ object WindowsRegistryScanner {
                                 publisher = publisher,
                                 installDate = installDate,
                                 estimatedSize = sizeKb,
-                                iconPath = displayIcon,
+                                iconPath = resolvedDisplayIcon,
                                 uninstallString = uninstallString?.takeIf { it.isNotBlank() },
                                 quietUninstallString = quietUninstallString?.takeIf { it.isNotBlank() },
                                 installLocation = installLocation?.takeIf { it.isNotBlank() },

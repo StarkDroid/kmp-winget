@@ -1,5 +1,7 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -18,8 +20,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -77,7 +77,6 @@ fun DriversIsland(
             .islandContainer(shape = RoundedCornerShape(18.dp), isDarkMode = isDarkMode)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Section 1: Island Controls Bar (Search, Filter Chips, Scan, Refresh)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -111,7 +110,7 @@ fun DriversIsland(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(
-                                imageVector = Icons.TwoTone.Search,
+                                imageVector = AppIcons.Search,
                                 contentDescription = "Search Drivers",
                                 modifier = Modifier.size(17.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -146,7 +145,7 @@ fun DriversIsland(
 
                             if (searchQuery.isNotEmpty()) {
                                 Icon(
-                                    imageVector = Icons.TwoTone.Clear,
+                                    imageVector = AppIcons.Clear,
                                     contentDescription = "Clear search",
                                     modifier = Modifier
                                         .size(16.dp)
@@ -171,7 +170,7 @@ fun DriversIsland(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    imageVector = Icons.TwoTone.FilterList,
+                                    imageVector = AppIcons.FilterList,
                                     contentDescription = "Class Filter",
                                     modifier = Modifier.size(15.dp),
                                     tint = if (selectedClass != null) {
@@ -190,7 +189,7 @@ fun DriversIsland(
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Icon(
-                                    imageVector = Icons.TwoTone.ArrowDropDown,
+                                    imageVector = AppIcons.ArrowDropDown,
                                     contentDescription = null,
                                     modifier = Modifier.size(14.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -265,7 +264,7 @@ fun DriversIsland(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.TwoTone.Sensors,
+                                imageVector = AppIcons.Sensors,
                                 contentDescription = "Scan Devices",
                                 modifier = Modifier
                                     .size(15.dp)
@@ -294,7 +293,7 @@ fun DriversIsland(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.TwoTone.Refresh,
+                            imageVector = AppIcons.Refresh,
                             contentDescription = "Refresh Drivers",
                             modifier = Modifier
                                 .size(16.dp)
@@ -353,7 +352,6 @@ fun DriversIsland(
                 }
             }
 
-            // Section 2: Table Column Header Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -404,7 +402,6 @@ fun DriversIsland(
                 color = if (isDarkMode) AppColors.islandStrokeDark else AppColors.islandStrokeLight
             )
 
-            // Section 3: Driver Rows List or Empty / Loading State
             if (displayedDrivers.isEmpty() && loadProgress < 1f) {
                 val clamped = loadProgress.coerceIn(0f, 1f)
                 val accent = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight

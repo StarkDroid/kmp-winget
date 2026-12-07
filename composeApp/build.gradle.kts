@@ -29,23 +29,6 @@ fun detectMsvcLinker(): Boolean {
     if (findOnPath("link.exe") != null) return true
 
     val programFilesX86 = System.getenv("ProgramFiles(x86)") ?: "C:\\Program Files (x86)"
-    val vswhere = File(programFilesX86, "Microsoft Visual Studio\\Installer\\vswhere.exe")
-    if (vswhere.isFile) {
-        try {
-            val process = ProcessBuilder(
-                vswhere.absolutePath,
-                "-latest",
-                "-products", "*",
-                "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-                "-property", "installationPath"
-            ).redirectErrorStream(true).start()
-            val output = process.inputStream.bufferedReader().readText().trim()
-            process.waitFor()
-            if (output.isNotBlank()) return true
-        } catch (_: Exception) {
-        }
-    }
-
     val vsRoots = listOfNotNull(
         System.getenv("ProgramFiles")?.let { File(it, "Microsoft Visual Studio") },
         File(programFilesX86, "Microsoft Visual Studio")
@@ -157,20 +140,20 @@ kotlin {
     jvm("desktop")
     
     sourceSets {
-        val desktopMain by getting
+        val desktopMain = getByName("desktopMain")
         
         desktopMain.resources.srcDir(generatedChangelogDir)
         
         commonMain.dependencies {
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
-            implementation(compose.materialIconsExtended)
-            implementation(compose.components.resources)
-            implementation(compose.components.uiToolingPreview)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.resources)
+            implementation(libs.compose.ui.tooling.preview)
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.androidx.lifecycle.runtime.compose)
+            implementation(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)
             implementation(libs.koin.compose)
             implementation(libs.koin.viewmodel)
@@ -181,6 +164,10 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.jna)
             implementation(libs.jna.platform)
+        }
+        val desktopTest = getByName("desktopTest")
+        desktopTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }
@@ -209,8 +196,6 @@ compose.desktop {
                 "java.base",
                 "java.desktop",
                 "java.logging",
-                "java.management",
-                "java.naming",
                 "java.net.http",
                 "java.prefs",
                 "jdk.charsets",

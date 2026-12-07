@@ -1,13 +1,12 @@
 package com.velocity.kmpwinget.ui.components
 
+import com.velocity.kmpwinget.theme.AppIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.twotone.Launch
-import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +44,6 @@ fun SystemToolsIsland(
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Section 1: System Storage Overview (Grid Layout)
         item {
             Text(
                 text = "System Storage Overview",
@@ -90,7 +88,6 @@ fun SystemToolsIsland(
             }
         }
 
-        // Section 2: Real-Time Hardware Telemetry & System Information
         item {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -115,7 +112,7 @@ fun SystemToolsIsland(
                             name = telemetry.cpuName,
                             primaryStat = "${telemetry.cpuUsagePercent}%",
                             secondaryStat = "${telemetry.cpuCores} Cores • ${if (telemetry.cpuSpeedGhz > 0) "${telemetry.cpuSpeedGhz} GHz" else "Active"}",
-                            icon = Icons.TwoTone.Memory,
+                            icon = AppIcons.CpuCharge,
                             progress = (telemetry.cpuUsagePercent / 100f).coerceIn(0.02f, 1f),
                             badgeText = telemetry.cpuTempEstimate?.let { "~${it}°C" },
                             isDarkMode = isDarkMode
@@ -129,7 +126,7 @@ fun SystemToolsIsland(
                             name = "${telemetry.ramUsedGb} GB used of ${telemetry.ramTotalGb} GB",
                             primaryStat = "${telemetry.ramUsagePercent.toInt()}%",
                             secondaryStat = "${telemetry.ramFreeGb} GB available",
-                            icon = Icons.TwoTone.Layers,
+                            icon = AppIcons.Layers,
                             progress = (telemetry.ramUsagePercent / 100f).coerceIn(0.02f, 1f),
                             badgeText = "${telemetry.ramTotalGb.toInt()} GB Total",
                             isDarkMode = isDarkMode
@@ -160,7 +157,7 @@ fun SystemToolsIsland(
                                 "N/A"
                             },
                             secondaryStat = gpuDetails,
-                            icon = Icons.TwoTone.VideogameAsset,
+                            icon = AppIcons.VideogameAsset,
                             progress = if (telemetry.gpuUsageAvailable) {
                                 (telemetry.gpuUsagePercent / 100f).coerceIn(0f, 1f)
                             } else {
@@ -179,7 +176,6 @@ fun SystemToolsIsland(
             }
         }
 
-        // Section 3: Windows & Package Maintenance Tools
         item {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -199,7 +195,7 @@ fun SystemToolsIsland(
                     ActionToolCard(
                         title = "Windows Disk Cleanup",
                         subtitle = "Remove temp files and update caches.",
-                        icon = Icons.TwoTone.CleaningServices,
+                        icon = AppIcons.AiWiper,
                         buttonText = "Launch",
                         isDarkMode = isDarkMode,
                         onClick = onLaunchDiskCleanup
@@ -210,7 +206,7 @@ fun SystemToolsIsland(
                     ActionToolCard(
                         title = "Optimize WinGet Sources",
                         subtitle = "Reset repository and package caches.",
-                        icon = Icons.TwoTone.Cached,
+                        icon = AppIcons.Cached,
                         buttonText = "Optimize",
                         isDarkMode = isDarkMode,
                         onClick = onOptimizeWinget
@@ -235,7 +231,7 @@ private fun StorageDriveCard(drive: DriveInfo, isDarkMode: Boolean) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.TwoTone.Storage,
+                    imageVector = AppIcons.Storage,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                     tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
@@ -438,7 +434,7 @@ private fun NetworkSpeedCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.TwoTone.Speed,
+                    imageVector = AppIcons.ComputerEthernet,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = accentColor
@@ -482,7 +478,7 @@ private fun NetworkSpeedCard(
                 // Download Speed
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.TwoTone.ArrowDownward,
+                        imageVector = AppIcons.ArrowDownward,
                         contentDescription = "Download",
                         modifier = Modifier.size(16.dp),
                         tint = accentColor
@@ -510,7 +506,7 @@ private fun NetworkSpeedCard(
                 // Upload Speed
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.TwoTone.ArrowUpward,
+                        imageVector = AppIcons.ArrowUpward,
                         contentDescription = "Upload",
                         modifier = Modifier.size(16.dp),
                         tint = accentColor
@@ -622,7 +618,7 @@ private fun ActionToolCard(
                 text = buttonText,
                 onClick = onClick,
                 isDarkMode = isDarkMode,
-                icon = if (buttonText == "Launch") Icons.AutoMirrored.TwoTone.Launch else Icons.TwoTone.Cached
+                icon = if (buttonText == "Launch") AppIcons.Launch else AppIcons.Cached
             )
         }
     }
