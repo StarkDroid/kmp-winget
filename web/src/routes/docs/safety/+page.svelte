@@ -55,9 +55,12 @@
 <h2 id="deletion">Reversible deletion</h2>
 <p>
 	Cleanup items and matching app-data folders are moved to the Recycle Bin through the Windows
-	shell API. The app never calls a permanent recursive delete for user data. Uninstalling an
-	application runs its own uninstaller, which may of course remove its own files permanently —
-	that is the vendor's behaviour, not a cleanup action.
+	shell API. The app never calls a permanent recursive delete for user data. Registry cleanup
+	is the one place files are not involved: each entry is first exported to a restorable
+	<code>.reg</code> backup under <code>%LOCALAPPDATA%\KMPWinGet\registry-backups</code>, and
+	nothing is changed when that backup cannot be written. Uninstalling an application runs its
+	own uninstaller, which may of course remove its own files permanently — that is the vendor's
+	behaviour, not a cleanup action.
 </p>
 
 <div class="callout callout-danger">

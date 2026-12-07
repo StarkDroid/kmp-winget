@@ -41,7 +41,7 @@ export const features = [
 		size: 'cleanup',
 		kicker: 'Cleanup',
 		title: 'Cleanup with a safety net',
-		body: 'Leftover app-data folders and empty folder chains are scored before you see them. Nothing is deleted permanently — confirmed items go to the Recycle Bin.',
+		body: 'Leftover app-data folders, empty folder chains and broken registry references are scored before you see them. Nothing is deleted permanently — files go to the Recycle Bin and registry entries are backed up first.',
 		href: '/docs/cleanup/',
 		demo: 'safety'
 	},
@@ -205,7 +205,7 @@ export const faqs = [
 	},
 	{
 		q: 'Will cleanup delete my files permanently?',
-		a: 'No. Confirmed cleanup items and matching app-data folders are moved to the Recycle Bin. Protected system paths are skipped and every candidate is scored before you can select it.'
+		a: 'No. Confirmed file items and matching app-data folders are moved to the Recycle Bin, and registry entries are exported to a restorable .reg backup before removal. Protected system paths are skipped and every candidate is scored before you can select it.'
 	},
 	{
 		q: 'Can it remove an app whose uninstaller is broken?',
@@ -236,7 +236,7 @@ export const docsTeaser = [
 		icon: 'trash',
 		kicker: 'Understand',
 		title: 'Cleanup safety',
-		body: 'How scores, protected paths and the Recycle Bin actually work.',
+		body: 'How scores, protected paths, the Recycle Bin and registry backups actually work.',
 		href: '/docs/cleanup/'
 	},
 	{
@@ -250,7 +250,7 @@ export const docsTeaser = [
 
 export const quickLinks = [
 	{ label: 'Windows 10 1809+ or Windows 11', icon: 'windows' },
-	{ label: 'x64 · ~250 MB installed', icon: 'hard-drive' },
+	{ label: 'x64 · ~125 MB installed', icon: 'hard-drive' },
 	{ label: 'WinGet CLI available', icon: 'terminal' },
 	{ label: 'No account required', icon: 'shield' }
 ];

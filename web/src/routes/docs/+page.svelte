@@ -9,7 +9,7 @@
 		{ icon: 'download', title: 'Installation', body: 'MSI, Scoop and portable ZIP.', href: '/docs/installation/' },
 		{ icon: 'package', title: 'Packages', body: 'Updates, local apps and the uninstall pipeline.', href: '/docs/packages/' },
 		{ icon: 'chip', title: 'Drivers', body: 'Driver Store, Windows Update Agent and UAC.', href: '/docs/drivers/' },
-		{ icon: 'trash', title: 'Cleanup', body: 'Safety scores, filters and the Recycle Bin.', href: '/docs/cleanup/' },
+		{ icon: 'trash', title: 'Cleanup', body: 'Safety scores, filters, the Recycle Bin and registry backups.', href: '/docs/cleanup/' },
 		{ icon: 'activity', title: 'System', body: 'Telemetry, storage and maintenance tools.', href: '/docs/system/' },
 		{ icon: 'code', title: 'Building', body: 'Toolchain, local run and installer packaging.', href: '/docs/building/' }
 	];
@@ -63,7 +63,8 @@
 	</li>
 	<li>
 		<strong>Run Cleanup when you need space.</strong> Review the safety tags, select only what
-		you recognise, and confirm. Everything goes to the Recycle Bin.
+		you recognise, and confirm. Files go to the Recycle Bin; registry entries are backed up to
+		restorable <code>.reg</code> files first.
 	</li>
 </ol>
 
@@ -77,7 +78,7 @@
 		<tr><td>Architecture</td><td>x64</td></tr>
 		<tr><td>Package manager</td><td>WinGet CLI (preinstalled on modern Windows)</td></tr>
 		<tr><td>Runtime</td><td>None — the installer bundles a trimmed Java runtime</td></tr>
-		<tr><td>Disk</td><td>About 250 MB installed</td></tr>
+		<tr><td>Disk</td><td>About 125 MB installed</td></tr>
 		<tr><td>Account</td><td>Not required. There is no sign-in and no telemetry.</td></tr>
 	</tbody>
 </table>

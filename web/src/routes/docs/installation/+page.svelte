@@ -32,7 +32,7 @@
 		<tr><td>Windows</td><td>10 version 1809+ or Windows 11</td></tr>
 		<tr><td>Architecture</td><td>x64</td></tr>
 		<tr><td>WinGet</td><td><code>winget.exe</code> available on <code>PATH</code></td></tr>
-		<tr><td>Disk space</td><td>~250 MB after install</td></tr>
+		<tr><td>Disk space</td><td>~125 MB after install</td></tr>
 		<tr><td>Administrator</td><td>Only for the per-machine MSI, driver installs and some uninstalls</td></tr>
 	</tbody>
 </table>

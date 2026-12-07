@@ -38,6 +38,12 @@
 	</div>
 </div>
 
+<p>
+	App icons are resolved locally from the installed software itself — Add/Remove Programs
+	entries, Start Menu shortcuts and package folders — so rows show real icons without sending
+	anything to a server. Packages that register no icon anywhere fall back to a letter tile.
+</p>
+
 <h2 id="browse">Browse and sort</h2>
 <p>
 	The table is designed for density rather than cards. Click a column header to sort by name,
@@ -59,6 +65,12 @@
 </p>
 
 <h2 id="updates">Run updates</h2>
+<p>
+	The Updates tab loads progressively: WinGet and Store updates appear as soon as the package
+	list arrives, then matches for local apps stream in behind a small progress indicator. Local
+	matches are cached on disk for 12 hours, so later launches and refreshes are fast. A manual
+	refresh always re-checks everything.
+</p>
 <ol>
 	<li>Select a single package or several with the row checkboxes.</li>
 	<li>Choose <strong>Update</strong> (or <strong>Update selected</strong>).</li>

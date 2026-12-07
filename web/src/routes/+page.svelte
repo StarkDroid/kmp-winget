@@ -116,7 +116,7 @@
 			<div class="hero-meta" data-reveal use:reveal style="--reveal-delay: 240ms">
 				<span>v{release.version}</span>
 				<span class="dot-separator" aria-hidden="true"></span>
-				<span>~101 MB</span>
+				<span>~65 MB</span>
 				<span class="dot-separator" aria-hidden="true"></span>
 				<span>No account</span>
 				<span class="dot-separator" aria-hidden="true"></span>
