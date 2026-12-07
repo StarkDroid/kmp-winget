@@ -100,13 +100,13 @@ fun NavControlsIsland(
             ),
             NavTabSpec(
                 title = "Drivers",
-                icon = AppIcons.Memory,
+                icon = AppIcons.CircuitBoard,
                 isSelected = activeTab == NavigationTab.DRIVERS,
                 onClick = { onTabSelected(NavigationTab.DRIVERS) }
             ),
             NavTabSpec(
                 title = "Cleanup",
-                icon = AppIcons.CleaningServices,
+                icon = AppIcons.AiWiper,
                 isSelected = activeTab == NavigationTab.CLEANUP,
                 onClick = { onTabSelected(NavigationTab.CLEANUP) }
             ),

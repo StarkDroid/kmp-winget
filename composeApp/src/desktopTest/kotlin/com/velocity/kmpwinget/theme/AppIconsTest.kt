@@ -38,7 +38,7 @@ class AppIconsTest {
             .filter { it.name.startsWith("get") && it.returnType == ImageVector::class.java }
             .map { method -> method.invoke(AppIcons) as ImageVector }
 
-        assertEquals(54, icons.size)
+        assertEquals(55, icons.size)
         for (icon in icons) {
             assertEquals(24f, icon.viewportWidth, "viewport width for ${icon.name}")
             assertEquals(24f, icon.viewportHeight, "viewport height for ${icon.name}")

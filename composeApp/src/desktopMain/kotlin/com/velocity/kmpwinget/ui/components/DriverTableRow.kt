@@ -289,6 +289,6 @@ private fun getDriverCategoryVisuals(driverClass: DriverClass, isDarkMode: Boole
         DriverClass.BLUETOOTH -> Pair(AppIcons.Bluetooth, gradient)
         DriverClass.SYSTEM -> Pair(AppIcons.Memory, gradient)
         DriverClass.PERIPHERALS -> Pair(AppIcons.Keyboard, gradient)
-        DriverClass.OTHER -> Pair(AppIcons.DeveloperBoard, gradient)
+        DriverClass.OTHER -> Pair(AppIcons.CircuitBoard, gradient)
     }
 }

@@ -240,7 +240,7 @@ private fun CleanupToolbar(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = AppIcons.CleaningServices,
+                    imageVector = AppIcons.AiWiper,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                     tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
@@ -863,7 +863,7 @@ private fun CleanupPromptState(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = AppIcons.CleaningServices,
+                imageVector = AppIcons.AiWiper,
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
                 tint = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight

@@ -112,7 +112,7 @@ fun SystemToolsIsland(
                             name = telemetry.cpuName,
                             primaryStat = "${telemetry.cpuUsagePercent}%",
                             secondaryStat = "${telemetry.cpuCores} Cores • ${if (telemetry.cpuSpeedGhz > 0) "${telemetry.cpuSpeedGhz} GHz" else "Active"}",
-                            icon = AppIcons.Memory,
+                            icon = AppIcons.CpuCharge,
                             progress = (telemetry.cpuUsagePercent / 100f).coerceIn(0.02f, 1f),
                             badgeText = telemetry.cpuTempEstimate?.let { "~${it}°C" },
                             isDarkMode = isDarkMode
@@ -195,7 +195,7 @@ fun SystemToolsIsland(
                     ActionToolCard(
                         title = "Windows Disk Cleanup",
                         subtitle = "Remove temp files and update caches.",
-                        icon = AppIcons.CleaningServices,
+                        icon = AppIcons.AiWiper,
                         buttonText = "Launch",
                         isDarkMode = isDarkMode,
                         onClick = onLaunchDiskCleanup
@@ -434,7 +434,7 @@ private fun NetworkSpeedCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = AppIcons.Speed,
+                    imageVector = AppIcons.ComputerEthernet,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = accentColor
