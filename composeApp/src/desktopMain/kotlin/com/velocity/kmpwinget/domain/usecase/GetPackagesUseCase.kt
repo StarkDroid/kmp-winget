@@ -12,8 +12,12 @@ import kotlinx.coroutines.flow.map
 class GetPackagesUseCase(
     private val packageRepository: IPackageRepository
 ) {
-    suspend fun resolveUpdatesForLocalPackages(packages: List<Package>): List<Package> {
-        return packageRepository.resolveUpdatesForLocalPackages(packages)
+    suspend fun resolveUpdatesForLocalPackages(
+        packages: List<Package>,
+        forceRefresh: Boolean = false,
+        onProgress: ((processed: Int, total: Int) -> Unit)? = null
+    ): List<Package> {
+        return packageRepository.resolveUpdatesForLocalPackages(packages, forceRefresh, onProgress)
     }
 
     fun execute(

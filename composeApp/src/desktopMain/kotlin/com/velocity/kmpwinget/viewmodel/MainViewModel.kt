@@ -34,7 +34,6 @@ import com.velocity.kmpwinget.domain.usecase.UpgradePackageUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -776,11 +775,17 @@ class MainViewModel(
         _uiState.update {
             it.copy(
                 isRefreshing = true,
-                isCheckingUpdates = true
+                isCheckingUpdates = true,
+                packageLoadProgress = 0f,
+                packageLoadStage = "Preparing package scan",
+                updateScanProgress = 0f,
+                updateScanStage = "Preparing update check",
+                driverLoadProgress = 0f,
+                driverLoadStage = "Preparing driver scan"
             )
         }
 
-        // a) packagesJob: immediately collects getPackagesUseCase (first emission <30ms from registry, second emission ~1.2s from winget list)
+        // a) packagesJob: collects the registry snapshot first, then the authoritative WinGet list.
         packagesJob?.cancel()
         packagesJob = viewModelScope.launch {
             try {
@@ -799,62 +804,93 @@ class MainViewModel(
                         }
                     }
                     val deduplicated = PackageDeduplicator.deduplicate(annotated)
+                    val packagesReady = emissionCount > 1
                     _uiState.update { state ->
                         state.copy(
                             allPackages = deduplicated,
-                            isRefreshing = if (emissionCount > 1) false else state.isRefreshing
+                            isRefreshing = if (packagesReady) false else state.isRefreshing,
+                            packageLoadProgress = if (packagesReady) 1f else 0.35f,
+                            packageLoadStage = if (packagesReady) {
+                                "Packages ready"
+                            } else {
+                                "Reading the WinGet package list"
+                            }
                         )
                     }
                     updateDisplayedPackages()
                     refreshSystemStats()
                 }
-                _uiState.update { it.copy(isRefreshing = false) }
+                _uiState.update {
+                    it.copy(
+                        isRefreshing = false,
+                        packageLoadProgress = 1f,
+                        packageLoadStage = "Packages ready"
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         isRefreshing = false,
+                        packageLoadProgress = 1f,
+                        packageLoadStage = "Package scan failed",
                         operationResult = OperationResult.Error("Failed to load packages: ${e.message}")
                     )
                 }
             }
         }
 
-        // b) upgradesJob: coordinates updates across all sources before rendering
+        // b) upgradesJob: publish known updates first, then enrich with local app matches.
+        // Local app resolution can be slow (one catalog query per local app), so it must never
+        // block the Updates tab from showing the WinGet/MSStore results.
         upgradesJob?.cancel()
         upgradesJob = viewModelScope.launch {
             try {
-                // 1. Concurrently fetch WinGet upgrades
-                val wingetUpgradesDeferred = async(Dispatchers.IO) {
-                    try {
-                        var latestUpgrades: List<Package> = emptyList()
-                        getPackagesUseCase.execute(
-                            showUpgradesOnly = true,
-                            forceRefresh = forceRefresh
-                        ).collect { upgrades ->
-                            latestUpgrades = upgrades
-                        }
-                        latestUpgrades
-                    } catch (_: Exception) {
-                        emptyList()
+                // Wait for the installed package list so the candidate set is complete.
+                packagesJob?.join()
+                _uiState.update {
+                    it.copy(
+                        updateScanProgress = 0.4f,
+                        updateScanStage = "Building the WinGet update list"
+                    )
+                }
+
+                val baselineUpdates = _uiState.value.allPackages.filter { it.hasUpdate }
+                baselineUpdates.forEach { upg ->
+                    if (!upg.availableVersion.isNullOrBlank()) {
+                        knownUpgradeMap[upg.id] = upg.availableVersion
                     }
                 }
 
-                // 2. Wait for packagesJob to stream installed packages completely
-                packagesJob?.join()
+                // Publish the fast results immediately. The tab shows this list while the local
+                // app scan continues; the loader only remains when there is nothing to show yet.
+                publishUpdateState(baselineUpdates, emptyList(), checking = true)
+                refreshSystemStats()
 
-                // 3. Resolve local package updates from the full installed packages list
+                // Enrich with local/ARP packages that need a catalog lookup.
                 val currentPackages = _uiState.value.allPackages
-                val resolvedLocalApps = resolveLocalAppUpdates(currentPackages)
-
-                // 4. Await WinGet upgrades
-                val wingetUpgrades = wingetUpgradesDeferred.await()
-
-                // 5. Update knownUpgradeMap with authoritative update versions from all sources
-                wingetUpgrades.forEach { upg ->
-                    if (!upg.availableVersion.isNullOrBlank()) {
-                        knownUpgradeMap[upg.id] = upg.availableVersion
+                _uiState.update {
+                    it.copy(
+                        updateScanProgress = 0.5f,
+                        updateScanStage = "Checking local applications"
+                    )
+                }
+                val resolvedLocalApps = resolveLocalAppUpdates(currentPackages, forceRefresh) { processed, total ->
+                    val fraction = if (total > 0) {
+                        0.5f + 0.5f * (processed.toFloat() / total)
+                    } else {
+                        1f
+                    }
+                    _uiState.update {
+                        it.copy(
+                            updateScanProgress = fraction.coerceIn(0f, 1f),
+                            updateScanStage = if (total > 0) {
+                                "Matching local applications ($processed/$total)"
+                            } else {
+                                "Local application check complete"
+                            }
+                        )
                     }
                 }
                 val newlyUpgradedLocal = resolvedLocalApps.filter { it.hasUpdate }
@@ -864,56 +900,51 @@ class MainViewModel(
                     }
                 }
 
-                val resolvedMap = newlyUpgradedLocal.associateBy { it.id }
-
-                // 6. Atomically update uiState: refresh allPackages, set upgradablePackages, and set isCheckingUpdates = false
-                _uiState.update { state ->
-                    val updatedAll = state.allPackages.map { pkg ->
-                        val resolved = resolvedMap[pkg.id]
-                        if (resolved != null) {
-                            pkg.copy(
-                                availableVersion = resolved.availableVersion,
-                                matchedWingetId = resolved.matchedWingetId
-                            )
-                        } else {
-                            val updateVer = knownUpgradeMap[pkg.id]
-                            if (!updateVer.isNullOrBlank() && pkg.availableVersion != updateVer) {
-                                pkg.copy(availableVersion = updateVer)
-                            } else {
-                                pkg
-                            }
-                        }
-                    }
-                    val dedupAll = PackageDeduplicator.deduplicate(updatedAll)
-                    val dedupWingetUpgrades = PackageDeduplicator.deduplicate(wingetUpgrades)
-                    val allUpdates = PackageDeduplicator.deduplicate(
-                        dedupWingetUpgrades + newlyUpgradedLocal + dedupAll.filter { it.hasUpdate }
-                    )
-
-                    state.copy(
-                        allPackages = dedupAll,
-                        upgradablePackages = allUpdates,
-                        isCheckingUpdates = false
+                publishUpdateState(baselineUpdates, newlyUpgradedLocal, checking = false)
+                _uiState.update {
+                    it.copy(
+                        updateScanProgress = 1f,
+                        updateScanStage = "Updates ready"
                     )
                 }
-                updateDisplayedPackages()
                 refreshSystemStats()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(isCheckingUpdates = false) }
+                _uiState.update {
+                    it.copy(
+                        isCheckingUpdates = false,
+                        updateScanProgress = 1f,
+                        updateScanStage = "Update check failed"
+                    )
+                }
             }
         }
 
-        // c) driversJob: immediately collects getDriversUseCase (~0.1s)
+        // c) driversJob: enumerates the driver store, then checks the Windows Update Agent.
         driversJob?.cancel()
         driversJob = viewModelScope.launch {
             try {
+                _uiState.update {
+                    it.copy(
+                        driverLoadProgress = 0.1f,
+                        driverLoadStage = "Enumerating the Windows Driver Store"
+                    )
+                }
+
                 getDriversUseCase.execute(
                     forceRefresh = forceRefresh
                 ).collect { rawDrivers ->
                     _uiState.update { state ->
-                        state.copy(drivers = rawDrivers)
+                        state.copy(
+                            drivers = rawDrivers,
+                            driverLoadProgress = 0.5f,
+                            driverLoadStage = if (rawDrivers.isEmpty()) {
+                                "No driver packages found"
+                            } else {
+                                "Searching Windows Update for driver updates"
+                            }
+                        )
                     }
                     updateDisplayedDrivers()
                     refreshSystemStats()
@@ -923,24 +954,94 @@ class MainViewModel(
                 // The repository caches the WUA search, so repeated refreshes stay cheap.
                 val currentDrivers = _uiState.value.drivers
                 if (currentDrivers.isNotEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            driverLoadProgress = 0.65f,
+                            driverLoadStage = "Matching Windows Update driver packages"
+                        )
+                    }
                     val resolvedDrivers = getDriversUseCase.resolveDriverUpdates(currentDrivers)
-                    _uiState.update { state -> state.copy(drivers = resolvedDrivers) }
+                    _uiState.update { state ->
+                        state.copy(
+                            drivers = resolvedDrivers,
+                            driverLoadProgress = 1f,
+                            driverLoadStage = "Drivers ready"
+                        )
+                    }
                     updateDisplayedDrivers()
                     refreshSystemStats()
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            driverLoadProgress = 1f,
+                            driverLoadStage = "Drivers ready"
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        driverLoadProgress = 1f,
+                        driverLoadStage = "Driver scan failed"
+                    )
+                }
             }
         }
     }
 
-    private suspend fun resolveLocalAppUpdates(currentPackages: List<Package>): List<Package> {
+    private fun publishUpdateState(
+        baselineUpdates: List<Package>,
+        resolvedLocalApps: List<Package>,
+        checking: Boolean
+    ) {
+        _uiState.update { state ->
+            val resolvedMap = resolvedLocalApps.associateBy { it.id }
+            val updatedAll = state.allPackages.map { pkg ->
+                val resolved = resolvedMap[pkg.id]
+                if (resolved != null) {
+                    pkg.copy(
+                        availableVersion = resolved.availableVersion,
+                        matchedWingetId = resolved.matchedWingetId
+                    )
+                } else {
+                    val updateVer = knownUpgradeMap[pkg.id]
+                    if (!updateVer.isNullOrBlank() && pkg.availableVersion != updateVer) {
+                        pkg.copy(availableVersion = updateVer)
+                    } else {
+                        pkg
+                    }
+                }
+            }
+            val dedupAll = PackageDeduplicator.deduplicate(updatedAll)
+            val allUpdates = PackageDeduplicator.deduplicate(
+                baselineUpdates +
+                        resolvedLocalApps.filter { it.hasUpdate } +
+                        dedupAll.filter { it.hasUpdate }
+            )
+            state.copy(
+                allPackages = dedupAll,
+                upgradablePackages = allUpdates,
+                isCheckingUpdates = checking
+            )
+        }
+        updateDisplayedPackages()
+    }
+
+    private suspend fun resolveLocalAppUpdates(
+        currentPackages: List<Package>,
+        forceRefresh: Boolean,
+        onProgress: ((processed: Int, total: Int) -> Unit)? = null
+    ): List<Package> {
         val localApps = currentPackages.filter { it.isLocal && !knownUpgradeMap.containsKey(it.id) }
-        if (localApps.isEmpty()) return emptyList()
+        if (localApps.isEmpty()) {
+            onProgress?.invoke(0, 0)
+            return emptyList()
+        }
 
         return try {
-            getPackagesUseCase.resolveUpdatesForLocalPackages(localApps)
+            getPackagesUseCase.resolveUpdatesForLocalPackages(localApps, forceRefresh, onProgress)
         } catch (_: Exception) {
             emptyList()
         }
