@@ -91,7 +91,6 @@ fun ConfirmUninstallDialog(
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Danger Warning Icon
                 Box(
                     modifier = Modifier
                         .size(52.dp)
@@ -167,7 +166,6 @@ fun ConfirmUninstallDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Cancel Button
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -185,7 +183,6 @@ fun ConfirmUninstallDialog(
                         )
                     }
 
-                    // Confirm Uninstall Button
                     Box(
                         modifier = Modifier
                             .weight(1f)

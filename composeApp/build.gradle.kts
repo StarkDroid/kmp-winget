@@ -138,12 +138,12 @@ tasks.matching {
 
 kotlin {
     jvm("desktop")
-    
+
     sourceSets {
         val desktopMain = getByName("desktopMain")
-        
+
         desktopMain.resources.srcDir(generatedChangelogDir)
-        
+
         commonMain.dependencies {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
@@ -170,7 +170,6 @@ kotlin {
         }
     }
 }
-
 
 compose.desktop {
     application {

@@ -10,11 +10,6 @@ import com.sun.jna.platform.win32.WinNT.HANDLEByReference
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.win32.W32APIOptions
 
-/**
- * Vendor-neutral GPU utilization from the Windows Performance Data Helper
- * "GPU Engine" counters. The wildcard counter aggregates all engines so the
- * value works for Intel, NVIDIA, and AMD adapters.
- */
 object GpuUsageTelemetry {
 
     private const val PDH_FMT_DOUBLE = 0x00000200
@@ -131,7 +126,6 @@ object GpuUsageTelemetry {
             library = pdh
             query = queryRef.value
             counter = counterRef.value
-            // Prime the counter so the first displayed sample is meaningful.
             pdh.PdhCollectQueryData(queryRef.value)
             Thread.sleep(120)
             true

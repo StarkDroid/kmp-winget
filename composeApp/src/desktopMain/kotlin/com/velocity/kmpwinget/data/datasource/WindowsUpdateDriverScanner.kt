@@ -11,12 +11,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/**
- * A driver update published by the Windows Update Agent (WUA).
- *
- * [updateId] and [revisionNumber] identify the exact WUA update so it can be
- * downloaded and installed later without relying on an ambiguous title match.
- */
 data class WindowsUpdateDriver(
     val title: String,
     val version: String?,

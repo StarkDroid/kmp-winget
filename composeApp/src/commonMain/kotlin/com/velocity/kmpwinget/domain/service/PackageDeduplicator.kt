@@ -5,10 +5,6 @@ import com.velocity.kmpwinget.domain.model.PackageSource
 
 object PackageDeduplicator {
 
-    /**
-     * Deduplicates packages by merging duplicate WinGet and local/ARP representations
-     * of the same application. WinGet/MSStore entries or entries with updates take precedence.
-     */
     fun deduplicate(packages: List<Package>): List<Package> {
         if (packages.isEmpty()) return emptyList()
 
@@ -78,8 +74,8 @@ object PackageDeduplicator {
 
     fun normalizeName(name: String): String {
         return name.lowercase()
-            .replace(Regex("\\s*\\(.*?\\)"), "") // remove (x64), (64-bit), (user) etc
-            .replace(Regex("\\s*v?\\d+(\\.\\d+)*.*$"), "") // remove trailing version numbers
+            .replace(Regex("\\s*\\(.*?\\)"), "")
+            .replace(Regex("\\s*v?\\d+(\\.\\d+)*.*$"), "")
             .replace(Regex("\\s*\\d+-bit", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\s*version\\s*\\d+.*$", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\s+"), " ")

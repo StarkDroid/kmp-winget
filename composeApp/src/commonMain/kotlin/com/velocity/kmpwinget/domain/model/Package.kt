@@ -24,9 +24,6 @@ enum class PackageSource(val displayName: String) {
     }
 }
 
-/**
- * Domain entity representing an installed or upgradable software package.
- */
 data class Package(
     val id: String,
     val name: String,

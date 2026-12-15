@@ -18,23 +18,6 @@ import java.nio.charset.Charset
 import java.nio.file.Files
 import kotlin.coroutines.coroutineContext
 
-/**
- * Finds driver-package and driver-service leftovers from uninstalled software.
- *
- * The scanner combines three sources:
- * - `pnputil /enum-drivers` for the installed Driver Store packages,
- * - `pnputil /enum-devices /drivers` to map device instances to the `oemNN.inf`
- *   package currently bound to them,
- * - `HKLM\SYSTEM\CurrentControlSet\Services` for kernel driver services whose
- *   binary no longer exists.
- *
- * A package is only reported when its provider does not match any installed
- * application. It is skipped when Microsoft supplies the driver, when a real
- * (non root-enumerated) device is currently attached, or when the provider is
- * owned by an installed app. Virtual devices created by the driver (for example
- * a leftover audio cable) stay visible so the user can remove the device together
- * with the package.
- */
 object WindowsDriverLeftoverScanner {
 
     private const val HIVE_MACHINE = "HKEY_LOCAL_MACHINE"
@@ -70,10 +53,6 @@ object WindowsDriverLeftoverScanner {
         val reason: String
     )
 
-    /**
-     * One unowned Driver Store package before packages that share a repository folder are merged.
-     * Several `oemNN.inf` entries can point at the same folder when the INF content is identical.
-     */
     internal data class DriverCandidate(
         val driver: DriverPackage,
         val assessment: DriverAssessment,
@@ -173,14 +152,6 @@ object WindowsDriverLeftoverScanner {
             .sortedWith(compareBy({ it.category.ordinal }, { it.name.lowercase() }))
     }
 
-    /**
-     * Merges candidates that share one Driver Store folder into a single item.
-     *
-     * Windows can register several `oemNN.inf` packages against the same repository
-     * folder when the vendor INFs are identical. Keeping them as separate rows would
-     * duplicate the list key, so all published names are carried by one target and
-     * removed together.
-     */
     internal fun buildDriverItems(candidates: List<DriverCandidate>): List<CleanupItem> =
         candidates
             .groupBy { candidate ->
@@ -293,8 +264,6 @@ object WindowsDriverLeftoverScanner {
         if (isProviderOwned(providerName)) return null
 
         if (devices.isEmpty()) {
-            // An unreferenced package can be freshly staged by Windows Update or a
-            // vendor installer, so only older unbound packages count as safe.
             return if (packageAgeDays != null && packageAgeDays >= DRIVER_SAFE_AFTER_DAYS) {
                 DriverAssessment(
                     CleanupSafety.SAFE,
@@ -338,14 +307,6 @@ object WindowsDriverLeftoverScanner {
         return signerName?.trim().equals("Microsoft Windows", ignoreCase = true)
     }
 
-    /**
-     * Matches a driver provider against installed application names and publishers.
-     *
-     * Two signals count as ownership: a shared brand prefix of at least five
-     * characters (so "VB-Audio Software" matches "VB-Audio Virtual Cable"), or a
-     * distinctive provider token (four or more characters, excluding generic words
-     * such as "audio" or "software") that also appears in an installed app name.
-     */
     internal class ProviderOwnershipMatcher(activeAppNames: List<String>) {
         private val normalizedNames: List<String> = activeAppNames
             .map(::normalizeName)
@@ -372,7 +333,6 @@ object WindowsDriverLeftoverScanner {
             var common = 0
             while (common < limit && provider[common] == app[common]) common++
             if (common >= MIN_BRAND_PREFIX) return true
-            // Short vendors such as "AMD" still own apps whose name starts with them.
             return provider.length in 3..4 && common == provider.length && app.length > provider.length
         }
     }
@@ -446,7 +406,6 @@ object WindowsDriverLeftoverScanner {
                     }
                 }
         } catch (_: Throwable) {
-            // A partially readable package folder still reports what was measured.
         }
         return bytes to files
     }

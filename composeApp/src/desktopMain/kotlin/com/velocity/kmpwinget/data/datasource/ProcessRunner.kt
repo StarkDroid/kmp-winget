@@ -15,13 +15,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
-/**
- * Outcome of a finished external process.
- *
- * [exitCode] is null only when the process timed out or was cancelled before
- * it could report one. Success is always derived from the exit code by the
- * caller; output text is evidence for logs, never proof of completion.
- */
 data class ProcessRunResult(
     val exitCode: Int?,
     val stdout: String,
@@ -31,24 +24,10 @@ data class ProcessRunResult(
     val isSuccess: Boolean
         get() = exitCode == 0 && !timedOut
 
-    /** stdout followed by anything written to stderr (identical in merged mode). */
     val output: String
         get() = if (stderr.isBlank()) stdout else stdout + "\n" + stderr
 }
 
-/**
- * Shared process execution for every external command (WinGet, vendor
- * uninstallers, `pnputil`). Guarantees:
- *
- * - stdout and stderr are drained concurrently, so a chatty child can never
- *   deadlock on a full pipe (merged mode preserves line order for live logs).
- * - The real exit code is returned; nothing is inferred from output text.
- * - With [waitForProcessTree], completion means the whole process tree is
- *   done, not just the launcher: installers that spawn a wizard child are
- *   waited on until every recorded descendant has exited.
- * - Cancellation and timeout kill the process *tree*, including descendants
- *   recorded while waiting, instead of orphaning installer processes.
- */
 object ProcessRunner {
 
     const val DEFAULT_TIMEOUT_MS: Long = 10 * 60 * 1000L
@@ -57,10 +36,6 @@ object ProcessRunner {
     private const val DESCENDANT_POLL_MS = 50L
     private const val STREAM_POLL_MS = 25L
 
-    /**
-     * Runs [command] to completion capturing stdout and stderr separately.
-     * Pass the console [charset] for tools like `pnputil` that do not emit UTF-8.
-     */
     suspend fun runCapture(
         command: List<String>,
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
@@ -75,10 +50,6 @@ object ProcessRunner {
         onLine = null
     )
 
-    /**
-     * Runs [command] with merged stdout/stderr, invoking [onLine] for every
-     * output line in order, and returns the real exit code.
-     */
     suspend fun runStreaming(
         command: List<String>,
         timeoutMs: Long = INSTALL_TIMEOUT_MS,
@@ -143,7 +114,6 @@ object ProcessRunner {
                         if (streamLines) lineQueue.offer(line)
                     }
                 } catch (_: Throwable) {
-                    // Stream closed during teardown; whatever was read stands.
                 }
             }.apply {
                 isDaemon = true
@@ -198,7 +168,6 @@ object ProcessRunner {
                 }
             }
 
-            // Final drain: readers may still be flushing buffered lines.
             if (onLine != null) {
                 val drainDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
                 while (System.nanoTime() < drainDeadline) {

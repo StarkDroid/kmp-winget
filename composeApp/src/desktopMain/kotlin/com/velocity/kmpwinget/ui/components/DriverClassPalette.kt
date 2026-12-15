@@ -3,13 +3,6 @@ package com.velocity.kmpwinget.ui.components
 import androidx.compose.ui.graphics.Color
 import com.velocity.kmpwinget.domain.model.DriverClass
 
-/**
- * Per-class color coding for the Drivers tab.
- *
- * Colors are intentionally scoped to driver classes only: the rest of the app keeps
- * the restrained Velocity Jade palette. Foreground/background pairs are chosen to
- * keep badge text at or above a 4.5:1 contrast ratio in both themes.
- */
 internal data class DriverClassPalette(
     val badgeBackground: Color,
     val badgeText: Color,

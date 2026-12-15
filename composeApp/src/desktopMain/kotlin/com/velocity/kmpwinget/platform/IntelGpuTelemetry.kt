@@ -9,12 +9,6 @@ import com.sun.jna.ptr.DoubleByReference
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.ptr.PointerByReference
 
-/**
- * Minimal Intel Graphics Control Library (IGCL) bridge used for GPU temperature.
- *
- * IGCL is shipped as `ControlLib.dll` with Intel graphics drivers. The API is
- * initialized lazily and only queried while the System page is visible.
- */
 object IntelGpuTelemetry {
 
     private const val CTL_SUCCESS = 0

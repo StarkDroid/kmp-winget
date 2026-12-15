@@ -54,7 +54,6 @@ fun PackageDetailsDrawer(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.CenterEnd
     ) {
-        // Backdrop Scrim
         AnimatedVisibility(
             visible = isVisible,
             enter = fadeIn(animationSpec = tween(220)),
@@ -71,7 +70,6 @@ fun PackageDetailsDrawer(
             )
         }
 
-        // Slide-out Drawer Panel
         AnimatedVisibility(
             visible = isVisible,
             enter = slideInHorizontally(
@@ -154,9 +152,8 @@ private fun DrawerContent(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
-            ) { /* Consume clicks to prevent dismissing scrim */ }
+            ) {  }
     ) {
-        // Drawer Header
         DrawerHeader(
             pkg = pkg,
             details = displayPkg,
@@ -165,7 +162,6 @@ private fun DrawerContent(
             onDismiss = onDismiss
         )
 
-        // Loading Progress Bar
         if (isLoading) {
             LinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth().height(2.5.dp),
@@ -179,7 +175,6 @@ private fun DrawerContent(
             )
         }
 
-        // Scrollable Body
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -188,26 +183,22 @@ private fun DrawerContent(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Version & Update Status Card
             VersionStatusCard(
                 pkg = pkg,
                 details = displayPkg,
                 isDarkMode = isDarkMode
             )
 
-            // Overview & Description
             OverviewSection(
                 details = displayPkg,
                 isDarkMode = isDarkMode
             )
 
-            // Security & Integrity
             SecurityIntegritySection(
                 details = displayPkg,
                 isDarkMode = isDarkMode
             )
 
-            // Release Notes & Changelog (if available)
             if (!displayPkg.releaseNotes.isNullOrBlank() || !displayPkg.releaseNotesUrl.isNullOrBlank()) {
                 ReleaseNotesSection(
                     details = displayPkg,
@@ -215,13 +206,11 @@ private fun DrawerContent(
                 )
             }
 
-            // Publisher & License Links
             PublisherLicenseSection(
                 details = displayPkg,
                 isDarkMode = isDarkMode
             )
 
-            // Tags
             if (displayPkg.tags.isNotEmpty()) {
                 TagsSection(
                     tags = displayPkg.tags,
@@ -235,7 +224,6 @@ private fun DrawerContent(
             color = if (isDarkMode) AppColors.islandStrokeDark else AppColors.islandStrokeLight
         )
 
-        // Fixed Bottom Actions
         DrawerActionsFooter(
             pkg = pkg,
             details = displayPkg,
@@ -267,7 +255,6 @@ private fun DrawerHeader(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // App Icon
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -297,7 +284,6 @@ private fun DrawerHeader(
 
             Spacer(Modifier.width(12.dp))
 
-            // Title & Publisher
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = details.name,
@@ -333,11 +319,9 @@ private fun DrawerHeader(
                 }
             }
 
-            // Close Button
             CloseIconButton(onClick = onDismiss, isDarkMode = isDarkMode)
         }
 
-        // Package ID Pill with Copy button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -537,7 +521,6 @@ private fun SecurityIntegritySection(
         isDarkMode = isDarkMode
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // SHA-256 Hash
             if (!details.installerSha256.isNullOrBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -579,7 +562,6 @@ private fun SecurityIntegritySection(
                 }
             }
 
-            // Specs Row: Installer Type & Architecture
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -599,7 +581,6 @@ private fun SecurityIntegritySection(
                 )
             }
 
-            // Direct Installer URL (if available)
             if (!details.installerUrl.isNullOrBlank()) {
                 LinkButton(
                     text = "Direct Installer Download",
@@ -666,7 +647,6 @@ private fun PublisherLicenseSection(
         isDarkMode = isDarkMode
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Homepage Link
             if (!details.homepage.isNullOrBlank()) {
                 LinkRow(
                     label = "Official Homepage",
@@ -676,7 +656,6 @@ private fun PublisherLicenseSection(
                 )
             }
 
-            // Publisher Support Link
             if (!details.publisherSupportUrl.isNullOrBlank()) {
                 LinkRow(
                     label = "Publisher Support",
@@ -686,7 +665,6 @@ private fun PublisherLicenseSection(
                 )
             }
 
-            // Publisher URL
             if (!details.publisherUrl.isNullOrBlank() && details.publisherUrl != details.homepage) {
                 LinkRow(
                     label = "Publisher Website",
@@ -696,7 +674,6 @@ private fun PublisherLicenseSection(
                 )
             }
 
-            // License
             if (!details.license.isNullOrBlank()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -735,7 +712,6 @@ private fun PublisherLicenseSection(
                 }
             }
 
-            // Copyright
             if (!details.copyright.isNullOrBlank()) {
                 Text(
                     text = details.copyright,

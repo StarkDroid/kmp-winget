@@ -13,9 +13,6 @@ class PackageUpdateVerificationTest {
 
     @Test
     fun `AMD Cloud Edition case is not reported as updated`() {
-        // ARP "AMD Software" 19.10.36 paired with AMD.AMDSoftwareCloudEdition
-        // 23.Q3: the Cloud Edition installer can exit cleanly without
-        // changing the desktop installation, so verification must reject it.
         assertFalse(isUpgradeVerified("19.10.36", "23.Q3", "19.10.36"))
         assertTrue(isUpgradeVerified("23.Q3", "23.Q3", "19.10.36"))
         assertTrue(isUpgradeVerified("24.1", "23.Q3", "19.10.36"))

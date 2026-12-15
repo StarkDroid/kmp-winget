@@ -85,8 +85,6 @@ class DriverRepositoryImpl : IDriverRepository {
         val update = if (driver.hasUpdate && !driver.availableUpdateId.isNullOrBlank() &&
             driver.availableUpdateRevision != null
         ) {
-            // The update was already resolved from the Windows Update Agent, so we
-            // can go straight to download and install using its stable identity.
             WindowsUpdateDriver(
                 title = driver.availableUpdateTitle ?: driver.displayName,
                 version = driver.availableVersion,
@@ -124,8 +122,6 @@ class DriverRepositoryImpl : IDriverRepository {
         }
 
         if (!driver.hasUpdate) {
-            // "Scan / Update" performs a check only. Installation requires a
-            // second, explicit click on the now-visible "Update Driver" action.
             emit(
                 OperationResult.Success(
                     message = "Driver update found for ${driver.displayName}.",
@@ -146,8 +142,6 @@ class DriverRepositoryImpl : IDriverRepository {
 
         val result = WindowsDriverUpdateInstaller.install(update)
         if (result.success) {
-            // Force the next refresh to re-query WUA instead of reusing the
-            // pre-installation search cache.
             cachedUpdates = emptyList()
             lastUpdateSearchAt = 0L
             emit(
@@ -257,12 +251,6 @@ class DriverRepositoryImpl : IDriverRepository {
         }
     }
 
-    /**
-     * Matches a Windows Update driver package to an installed Driver Store package.
-     *
-     * Windows Update titles follow the pattern "<Provider> - <Class> - <Version>", so a
-     * match requires both the vendor and the device class to be present in the title.
-     */
     private fun findUpdateForDriver(
         driver: DriverPackage,
         updates: List<WindowsUpdateDriver>

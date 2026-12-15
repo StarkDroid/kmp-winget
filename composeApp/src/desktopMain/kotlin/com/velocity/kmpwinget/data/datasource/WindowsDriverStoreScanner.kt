@@ -18,7 +18,6 @@ object WindowsDriverStoreScanner {
                 .redirectErrorStream(true)
                 .start()
 
-            // pnputil writes using the console code page, unlike winget's UTF-8 output.
             val reader = BufferedReader(InputStreamReader(process.inputStream, Charset.defaultCharset()))
             val lines = reader.readLines()
             process.waitFor()
@@ -80,7 +79,6 @@ object WindowsDriverStoreScanner {
                 key.contains("provider name") -> currentProviderName = value
                 key.contains("class name") -> currentClassName = value
                 key.contains("driver version") -> {
-                    // e.g. "08/20/2024 2.2.0.134"
                     if (value.contains(" ")) {
                         currentDriverDate = value.substringBefore(" ").trim()
                         currentDriverVersion = value.substringAfter(" ").trim()

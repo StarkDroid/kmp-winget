@@ -4,21 +4,6 @@ import com.velocity.kmpwinget.domain.model.Package
 import com.velocity.kmpwinget.platform.WindowsIconLoader
 import java.io.File
 
-/**
- * Resolves app icon paths for packages that arrive without a usable
- * `DisplayIcon` (most WinGet/MSIX/portable installs).
- *
- * Resolution is purely local and tried in order:
- * 1. A matching Add/Remove Programs entry (its DisplayIcon, an executable in
- *    its install folder, or its uninstaller executable).
- * 2. A matching Start Menu shortcut (the shell renders the target icon for `.lnk` files).
- * 3. A matching directory under `%LOCALAPPDATA%\Microsoft\WinGet\Packages`.
- * 4. A matching Scoop app directory.
- *
- * Matching is token-based on normalized names so differently-worded
- * equivalents ("Git" vs "Git version 2.x (x64)") still line up, while the
- * 0.6 similarity floor keeps unrelated apps from borrowing each other's icons.
- */
 object PackageIconResolver {
 
     private const val MIN_MATCH_SCORE = 0.6
@@ -118,9 +103,6 @@ object PackageIconResolver {
         }
         if (best != null) return best.absolutePath
 
-        // A lone executable in an install folder is almost always the app itself,
-        // even when its file name does not share tokens with the package name
-        // (for example gh.exe for GitHub CLI).
         return if (candidates.size == 1) candidates.single().absolutePath else null
     }
 

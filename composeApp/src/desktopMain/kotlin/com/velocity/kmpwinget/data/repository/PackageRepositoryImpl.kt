@@ -47,12 +47,6 @@ class PackageRepositoryImpl : IPackageRepository {
     private var cachedPackages: List<Package> = emptyList()
     private var cachedUpgrades: List<Package> = emptyList()
 
-    /**
-     * Serializes every mutating package operation (upgrade, uninstall, batch
-     * uninstall). Vendor installers are interactive processes; running two
-     * at once interleaves wizards and risks corrupting shared components.
-     * Operations queue on this mutex instead of overlapping.
-     */
     private val operationMutex = Mutex()
 
     private data class CachedLocalResolution(
@@ -104,7 +98,6 @@ class PackageRepositoryImpl : IPackageRepository {
                     )
                 }
             } catch (_: Throwable) {
-                // A corrupt cache must never block the update check.
             }
         }
     }
@@ -130,7 +123,6 @@ class PackageRepositoryImpl : IPackageRepository {
             localCacheFile.parentFile?.mkdirs()
             localCacheFile.writeText(root.toString())
         } catch (_: Throwable) {
-            // Cache is an optimisation only; disk errors are non-fatal.
         }
     }
 
@@ -140,7 +132,6 @@ class PackageRepositoryImpl : IPackageRepository {
             return@flow
         }
 
-        // Fast initial emission from cache or Windows Registry (<30ms)
         var fastRegistryApps: List<Package> = emptyList()
         if (cachedPackages.isNotEmpty()) {
             emit(cachedPackages)
@@ -151,7 +142,6 @@ class PackageRepositoryImpl : IPackageRepository {
             }
         }
 
-        // Real-time authoritative list from WinGet CLI (~1.2s)
         val result = WinGetExecutor.execute("list", "--accept-source-agreements", "--disable-interactivity")
         val packages = WinGetParser.parseListOutput(result.stdout)
 
@@ -191,7 +181,6 @@ class PackageRepositoryImpl : IPackageRepository {
             return@flow
         }
 
-        // Fast initial emission from cache or known upgradable packages
         if (cachedUpgrades.isNotEmpty()) {
             emit(cachedUpgrades)
         } else {
@@ -201,7 +190,6 @@ class PackageRepositoryImpl : IPackageRepository {
             }
         }
 
-        // Real-time authoritative upgrades from WinGet CLI (~1.5s)
         val result = WinGetExecutor.execute("list", "--upgrade-available", "--accept-source-agreements", "--disable-interactivity")
         val upgrades = WinGetParser.parseListOutput(result.stdout).filter { it.hasUpdate }
         val deduplicated = PackageDeduplicator.deduplicate(upgrades)
@@ -238,8 +226,6 @@ class PackageRepositoryImpl : IPackageRepository {
         var processed = 0
         onProgress?.invoke(0, eligible.size)
 
-        // Local app resolution is network-bound. Run a wider batch than before and cache the
-        // result on disk so restarts stay fast too.
         eligible.chunked(8).forEach { chunk ->
             coroutineScope {
                 val deferreds = chunk.map { pkg ->
@@ -259,8 +245,6 @@ class PackageRepositoryImpl : IPackageRepository {
                             val cleanName = cleanNameForQuery(pkg.name)
                             if (cleanName.length < 2) return@async pkg
 
-                            // Search the WinGet source only. Querying every source for every local
-                            // app is slower and more likely to return an unrelated Store match.
                             var searchResult = WinGetExecutor.execute(
                                 "search", "--count", "3", "-q", cleanName,
                                 "--source", "winget",
@@ -268,7 +252,6 @@ class PackageRepositoryImpl : IPackageRepository {
                             )
                             var candidates = WinGetParser.parseListOutput(searchResult.stdout)
 
-                            // Fallback to first word if multi-word name returned no candidates
                             if (candidates.isEmpty() && cleanName.contains(" ")) {
                                 val firstWord = cleanName.substringBefore(" ").trim()
                                 if (firstWord.length >= 3) {
@@ -426,8 +409,6 @@ class PackageRepositoryImpl : IPackageRepository {
         val args = wingetUpgradeArgs("upgrade", pkg, targetId, silent)
         var result = WinGetExecutor.streamExecutionResult(*args.toTypedArray(), onLine = onLine)
 
-        // Some ARP installs are unknown to WinGet as installed packages; the
-        // vendor installer then has to run in-place via `winget install`.
         if (!targetId.isNullOrBlank() && isNoInstalledPackage(result.output)) {
             onLine("Running the in-place package installer...")
             result = WinGetExecutor.streamExecutionResult(
@@ -624,12 +605,6 @@ class PackageRepositoryImpl : IPackageRepository {
         }
     }.flowOn(Dispatchers.IO)
 
-    /**
-     * Uninstall pipeline. Strategies run strictly one at a time; a strategy
-     * only counts as successful when the package is verifiably gone from the
-     * installed list afterwards, so an interactive wizard that is still open
-     * can never be reported as done while the next uninstall starts.
-     */
     private suspend fun performUninstall(
         pkg: Package,
         options: UninstallOptions,
@@ -674,24 +649,18 @@ class PackageRepositoryImpl : IPackageRepository {
 
         var removed = false
 
-        // Prefer the vendor's own uninstall command for local/ARP entries.
         if (isLocal && hasRegisteredUninstaller) {
             removed = attemptNative(interactive = false)
         }
 
-        // WinGet uninstall for WinGet/MSStore packages, or as a fallback.
         if (!removed) {
             removed = attemptWinGet(silent = true)
         }
 
-        // If WinGet failed but a registered vendor uninstaller exists, try it unattended.
         if (!removed && !nativeAttempted && hasRegisteredUninstaller) {
             removed = attemptNative(interactive = false)
         }
 
-        // Interactive stage: some uninstallers ignore silent switches and
-        // need the user to drive the wizard. Wait for the whole process tree,
-        // then verify before moving on.
         if (!removed && hasRegisteredUninstaller) {
             removed = attemptNative(interactive = true)
         }
@@ -699,7 +668,6 @@ class PackageRepositoryImpl : IPackageRepository {
             removed = attemptWinGet(silent = false)
         }
 
-        // Explicitly consented force-remove fallback for stubborn local packages.
         if (!removed && options.forceRemoveOnFailure && isLocal) {
             onLog("Force-removing the uninstall entry and install folder...")
             val forced = NativeUninstaller.forceRemove(pkg)
@@ -709,7 +677,6 @@ class PackageRepositoryImpl : IPackageRepository {
 
         if (!removed) return false
 
-        // Remove app data only after the package is verifiably gone.
         if (options.removeAppData) {
             removePackageAppData(pkg, onLog)
         }
@@ -771,12 +738,6 @@ class PackageRepositoryImpl : IPackageRepository {
         return base + flags + listOf("--accept-source-agreements")
     }
 
-    /**
-     * Verifies that [pkg] no longer appears as installed: its ARP entry (if
-     * any) is gone and Winget no longer lists its package ID. This is the
-     * only evidence accepted for a successful uninstall — installer exit
-     * codes and output text alone are not trusted.
-     */
     private suspend fun isPackageRemoved(pkg: Package): Boolean {
         val arpId = pkg.id.takeIf { it.startsWith("ARP\\", ignoreCase = true) }
         val targetId = pkg.targetUpgradeId.takeIf { !it.startsWith("ARP\\", ignoreCase = true) }
@@ -796,8 +757,6 @@ class PackageRepositoryImpl : IPackageRepository {
             }
         }
 
-        // Entries deduplicated by name can carry a WinGet ID while still
-        // being backed by an ARP record; match those by uninstaller identity.
         val sameUninstaller = !pkg.uninstallString.isNullOrBlank() && arpScan.any { entry ->
             entry.id.startsWith("ARP\\", ignoreCase = true) &&
                 entry.uninstallString.equals(pkg.uninstallString, ignoreCase = true)
@@ -827,9 +786,6 @@ class PackageRepositoryImpl : IPackageRepository {
             return@flow
         }
 
-        // Batch uninstalls are strictly sequential: each package (including
-        // any interactive vendor wizard it opens) must finish and be
-        // verified removed before the next one starts.
         operationMutex.withLock {
         val total = packages.size
         var succeeded = 0
@@ -923,14 +879,6 @@ class PackageRepositoryImpl : IPackageRepository {
     }
 }
 
-/**
- * Decides whether an upgrade attempt actually landed, from the installed
- * version observed *after* the installer finished. This is the only
- * evidence accepted for success: installer exit codes and output text are
- * not trusted, because vendor installers routinely exit 0 without
- * upgrading (the AMD Cloud Edition installer paired by name with the
- * desktop "AMD Software" ARP entry is the canonical example).
- */
 internal fun isUpgradeVerified(
     installedVersion: String?,
     expectedVersion: String?,
@@ -948,15 +896,6 @@ internal fun isUpgradeVerified(
     return VersionComparator.isNewer(previous, installed)
 }
 
-/**
- * Whether a catalog candidate may be treated as the same product as a
- * local installation. Name token sets must be equal (after dropping
- * versions, architectures and filler words), so extra product-defining
- * tokens such as "Cloud Edition" or "for Workstations" reject the match
- * instead of silently upgrading to a different variant. When both names
- * carry a version family (Python 3.11 vs Python 3.13), the families must
- * also agree so side-by-side runtimes are not confused.
- */
 internal fun isConfidentNameMatch(localName: String, candidateName: String): Boolean {
     val localTokens = PackageIconResolver.tokenize(localName)
     val candidateTokens = PackageIconResolver.tokenize(candidateName)

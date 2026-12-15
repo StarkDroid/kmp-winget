@@ -9,18 +9,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.charset.Charset
 
-/**
- * Removes a leftover driver package completely, in the order Windows expects:
- *
- * 1. Bound device instances are removed first, so virtual devices such as
- *    root-enumerated audio cables disappear from Sound settings.
- * 2. The package itself is deleted from the Driver Store with `/uninstall`.
- * 3. Driver service keys that still referenced the package are exported to a
- *    restorable `.reg` backup and then removed.
- *
- * `pnputil` requires administrator rights. When the app is not elevated the
- * failure is reported per item instead of being retried silently.
- */
 object WindowsDriverCleaner {
 
     data class RemovalOutcome(

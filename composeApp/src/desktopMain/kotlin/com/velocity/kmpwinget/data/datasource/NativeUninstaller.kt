@@ -8,15 +8,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/**
- * Runs the uninstall command registered in Windows Add/Remove Programs and, as a
- * last resort, removes the orphaned uninstall entry and install folder.
- *
- * This is what lets the app uninstall local packages that WinGet cannot resolve,
- * such as store-less games and vendor installers. Every destructive step is only
- * reached after the user explicitly opts into the force-remove fallback, and file
- * deletions are moved to the Recycle Bin.
- */
 object NativeUninstaller {
 
     data class Result(
@@ -160,7 +151,6 @@ object NativeUninstaller {
             return listOf(executable) + args
         }
 
-        // MsiExec uninstall strings are often written as /I{GUID}; /X is the uninstall verb.
         args.replaceAll { arg ->
             when {
                 arg.startsWith("/I", ignoreCase = true) -> "/X" + arg.substring(2)
@@ -169,8 +159,6 @@ object NativeUninstaller {
             }
         }
 
-        // Interactive runs keep the vendor UI level so the user can drive the
-        // wizard; only unattended runs get /qn.
         if (!interactive) {
             if (args.none { it.equals("/qn", ignoreCase = true) || it.equals("-qn", ignoreCase = true) }) {
                 args += "/qn"

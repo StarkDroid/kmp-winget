@@ -1,7 +1,3 @@
-/**
- * Scroll reveal. The markup already carries `data-reveal`, and the inline head
- * script adds `html.js`, so content stays visible when JavaScript is unavailable.
- */
 export function reveal(node) {
 	const reduced =
 		typeof window !== 'undefined' &&
@@ -31,7 +27,6 @@ export function reveal(node) {
 	};
 }
 
-/** Pointer-follow spotlight used by cards and panels. */
 export function spotlight(node) {
 	let frame = 0;
 
@@ -73,7 +68,6 @@ export function spotlight(node) {
 	};
 }
 
-/** Subtle 3D tilt for the hero mockup. Disabled for touch and reduced motion. */
 export function tilt(node) {
 	if (typeof window === 'undefined') return;
 	const finePointer = window.matchMedia('(pointer: fine)').matches;

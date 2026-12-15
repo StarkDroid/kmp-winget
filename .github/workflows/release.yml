@@ -35,8 +35,6 @@ jobs:
   build-and-release:
     name: Build Windows Distribution & Release
     runs-on: windows-latest
-    # The version-bump commit is pushed with GITHUB_TOKEN and does not re-trigger
-    # workflows. This guard protects against PAT-based pushes that would.
     if: ${{ !startsWith(github.event.head_commit.message, 'Bump version') }}
 
     env:
@@ -106,7 +104,6 @@ jobs:
                       $latestVersion = [version]$latestTag.TrimStart('v')
                       $currentVersionObj = [version]$currentVersion
                       if ($currentVersionObj -gt $latestVersion) {
-                          # The branch already bumped its version ahead of the latest tag.
                           $baseVersion = $currentVersion
                           $currentIsAhead = $true
                       } elseif ($currentVersionObj -lt $latestVersion) {
@@ -130,11 +127,8 @@ jobs:
                   }
                   $newVersion = "$major.$minor.$patch"
               } elseif ($currentIsAhead) {
-                  # Release the version already prepared on the branch without another bump.
                   $newVersion = $currentVersion
               } else {
-                  # Automatic bump for a merge/push to main, derived from the
-                  # conventional prefixes used by the project's commit messages.
                   $range = if ($latestTag) { "$latestTag..HEAD" } else { 'HEAD' }
                   $messages = git log $range --pretty=format:"%s"
 

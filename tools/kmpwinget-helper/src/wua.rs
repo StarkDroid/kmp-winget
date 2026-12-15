@@ -217,7 +217,6 @@ fn ole_date_to_ymd(value: f64) -> Option<String> {
     if !value.is_finite() || value <= 0.0 {
         return None;
     }
-    // OLE Automation dates count days from 1899-12-30.
     let unix_seconds = ((value - 25569.0) * 86_400.0).round() as i64;
     let days = unix_seconds.div_euclid(86_400);
     let (year, month, day) = civil_from_days(days);
@@ -228,7 +227,6 @@ fn ole_date_to_ymd(value: f64) -> Option<String> {
 }
 
 fn civil_from_days(days_since_epoch: i64) -> (i32, u32, u32) {
-    // Howard Hinnant's civil_from_days algorithm.
     let z = days_since_epoch + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = z - era * 146_097;

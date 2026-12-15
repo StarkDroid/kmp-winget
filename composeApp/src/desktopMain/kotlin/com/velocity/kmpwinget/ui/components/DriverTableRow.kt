@@ -68,7 +68,6 @@ fun DriverTableRow(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Category Icon with Gradient Avatar
             Box(
                 modifier = Modifier
                     .size(36.dp)
@@ -86,9 +85,7 @@ fun DriverTableRow(
 
             Spacer(Modifier.width(12.dp))
 
-            // Center: Title & Metadata Tags
             Column(modifier = Modifier.weight(1f)) {
-                // Line 1: Driver Title
                 Text(
                     text = driver.displayName.ifBlank { driver.originalName },
                     style = MaterialTheme.typography.bodyMedium.copy(
@@ -102,7 +99,6 @@ fun DriverTableRow(
 
                 Spacer(Modifier.height(3.dp))
 
-                // Line 2: Provider, Class Badge, Published Name (oemXX.inf), Signer
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -119,10 +115,8 @@ fun DriverTableRow(
                         )
                     }
 
-                    // Driver Class Badge
                     DriverClassBadge(driverClass = driver.driverClass, isDarkMode = isDarkMode)
 
-                    // Published Name (e.g. oem12.inf)
                     if (driver.publishedName.isNotBlank()) {
                         Text(
                             text = driver.publishedName,
@@ -135,7 +129,6 @@ fun DriverTableRow(
                         )
                     }
 
-                    // Signer Name
                     if (!driver.signerName.isNullOrBlank()) {
                         Text(
                             text = "• ${driver.signerName}",
@@ -152,7 +145,6 @@ fun DriverTableRow(
 
             Spacer(Modifier.width(12.dp))
 
-            // Right: Version Information & Update Indicator
             Column(
                 horizontalAlignment = Alignment.End,
                 modifier = Modifier.padding(end = 12.dp)
@@ -206,7 +198,6 @@ fun DriverTableRow(
                 }
             }
 
-            // Action Buttons
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)

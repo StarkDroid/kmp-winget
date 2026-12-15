@@ -35,14 +35,6 @@ enum class CleanupCategory(val displayName: String) {
     DRIVER_SERVICE("Driver Service")
 }
 
-/**
- * Safety assessment for a cleanup candidate.
- *
- * The assessment combines running-process usage with the newest modification and
- * access timestamps found inside the item. The thresholds are deliberately
- * conservative and differ per category: temp data becomes safe sooner than app
- * data, while empty folder chains are judged by the folder timestamp alone.
- */
 enum class CleanupSafety(val label: String) {
     SAFE("Safe to Remove"),
     RECENTLY_USED("Recently Used"),
@@ -54,13 +46,6 @@ data class CleanupScanProgress(
     val status: String
 )
 
-/**
- * Identifies a registry key or value targeted by a registry cleanup item.
- *
- * [hive] uses the long hive name accepted by `reg.exe` (for example
- * `HKEY_LOCAL_MACHINE`). A null [valueName] means the whole key is removed;
- * otherwise only that value inside [keyPath] is removed.
- */
 data class RegistryCleanupTarget(
     val hive: String,
     val keyPath: String,
@@ -74,15 +59,6 @@ data class RegistryCleanupTarget(
         }
 }
 
-/**
- * A driver package targeted by a leftover-driver cleanup item.
- *
- * Driver packages cannot go to the Recycle Bin, so removal happens through Windows
- * PnP tooling: [deviceInstanceIds] are removed first so virtual devices such as
- * root-enumerated cables disappear, then the package itself is deleted from the
- * Driver Store. [residualRegistryKeys] are service keys that still reference the
- * package; they are exported to a `.reg` backup before being removed.
- */
 data class DriverCleanupTarget(
     val publishedNames: List<String>,
     val originalName: String,
@@ -91,15 +67,6 @@ data class DriverCleanupTarget(
     val residualRegistryKeys: List<RegistryCleanupTarget> = emptyList()
 )
 
-/**
- * A single folder, file, registry entry or driver package discovered by a cleanup scan.
- *
- * [path] is the absolute path shown to the user and used for reveal/delete actions.
- * The UI identity is [id], which is case-insensitive to match Windows path semantics.
- * Registry items carry a [registryTarget] and are backed up before removal instead
- * of being moved to the Recycle Bin. Driver packages carry a [driverTarget] and are
- * removed through the Windows PnP tooling.
- */
 data class CleanupItem(
     val path: String,
     val name: String,

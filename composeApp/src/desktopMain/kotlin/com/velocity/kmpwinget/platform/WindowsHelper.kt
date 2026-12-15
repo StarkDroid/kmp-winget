@@ -9,13 +9,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.coroutines.coroutineContext
 
-/**
- * Bridge to the bundled Rust helper (`kmpwinget-helper.exe`).
- *
- * The helper owns Windows-specific work that is either COM-heavy (Windows Update
- * Agent) or I/O-heavy (cleanup scanning). Running it out of process keeps the UI
- * responsive and removes the previous PowerShell dependency.
- */
 object WindowsHelper {
 
     private const val EXECUTABLE_NAME = "kmpwinget-helper.exe"

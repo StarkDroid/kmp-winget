@@ -18,14 +18,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
 
-/**
- * Targeted registry cleanup in the style of classic PC tune-up tools.
- *
- * The scan only inspects a small set of well-known roots (Uninstall, Run, SharedDLLs,
- * MuiCache and App Paths) and flags entries whose referenced executable or folder no
- * longer exists. Removal always exports a `.reg` backup first, so a mistaken cleanup
- * can be undone by double-clicking the backup file.
- */
 object WindowsRegistryCleaner {
 
     private const val HIVE_MACHINE = "HKEY_LOCAL_MACHINE"
@@ -200,8 +192,6 @@ object WindowsRegistryCleaner {
         installLocationExists: Boolean
     ): Pair<CleanupSafety, String>? {
         if (isMsiExecCommand(uninstallCommand)) {
-            // Many MSI entries legitimately have no InstallLocation, so a blank value
-            // is not evidence of an orphan. Only a stated folder that is gone counts.
             return if (installLocation.isNotBlank() && !installLocationExists) {
                 CleanupSafety.RECENTLY_USED to
                     "Windows Installer entry whose install folder no longer exists."

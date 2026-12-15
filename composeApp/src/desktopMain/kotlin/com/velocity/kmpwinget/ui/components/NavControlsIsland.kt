@@ -84,7 +84,6 @@ fun NavControlsIsland(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Row 1: Navigation Tabs with Aesthetic Luminous Underglow
         val tabs = listOf(
             NavTabSpec(
                 title = "All Apps",
@@ -140,14 +139,12 @@ fun NavControlsIsland(
             )
         }
 
-        // Row 2: Search Box & Controls Bar (Only for Package Lists)
         if (activeTab == NavigationTab.ALL_PACKAGES || activeTab == NavigationTab.UPGRADES_AVAILABLE) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Search Input Box
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -215,7 +212,6 @@ fun NavControlsIsland(
                     }
                 }
 
-                // Source Filter Dropdown
                 Box {
                     Box(
                         modifier = Modifier
@@ -285,7 +281,6 @@ fun NavControlsIsland(
                     }
                 }
 
-                // Sort Options Dropdown
                 Box {
                     Box(
                         modifier = Modifier
@@ -350,7 +345,6 @@ fun NavControlsIsland(
                     }
                 }
 
-                // Multi-Select Mode Toggle
                 Box(
                     modifier = Modifier
                         .subtleIslandControl(
@@ -383,7 +377,6 @@ fun NavControlsIsland(
                     }
                 }
 
-                // Refresh Button
                 Box(
                     modifier = Modifier
                         .subtleIslandControl(shape = RoundedCornerShape(8.dp), isDarkMode = isDarkMode)
@@ -452,7 +445,6 @@ private fun NavTabStrip(
     }
 
     Box(modifier = Modifier.fillMaxWidth()) {
-        // Shared indicator that glides between the selected tabs.
         if (positioned) {
             Box(modifier = Modifier.matchParentSize()) {
                 Box(

@@ -68,7 +68,6 @@ fun SelectionBarIsland(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Selected Count Badge
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
@@ -86,7 +85,6 @@ fun SelectionBarIsland(
 
                 Spacer(Modifier.width(10.dp))
 
-                // Select All / Deselect Toggle
                 Box(
                     modifier = Modifier
                         .subtleIslandControl(shape = RoundedCornerShape(6.dp), isDarkMode = isDarkMode)
@@ -113,9 +111,7 @@ fun SelectionBarIsland(
 
                 Spacer(Modifier.weight(1f))
 
-                // Batch Actions
                 if (selectedCount > 0) {
-                    // Update Selected
                     UpdateUnderglowButton(
                         text = "Update Selected ($selectedCount)",
                         onClick = onBatchUpgrade,
@@ -124,7 +120,6 @@ fun SelectionBarIsland(
 
                     Spacer(Modifier.width(8.dp))
 
-                    // Uninstall Selected
                     DeleteUnderglowButton(
                         text = "Uninstall Selected ($selectedCount)",
                         onClick = onBatchUninstall,
@@ -134,7 +129,6 @@ fun SelectionBarIsland(
                     Spacer(Modifier.width(8.dp))
                 }
 
-                // Close Selection Mode
                 Box(
                     modifier = Modifier
                         .subtleIslandControl(shape = RoundedCornerShape(6.dp), isDarkMode = isDarkMode)

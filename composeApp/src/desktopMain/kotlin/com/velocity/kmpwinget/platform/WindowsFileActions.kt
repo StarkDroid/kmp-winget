@@ -8,12 +8,6 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 
-/**
- * Windows explorer and Recycle Bin integration for the cleanup workflow.
- *
- * Destructive operations are intentionally routed through the Recycle Bin instead
- * of [Files.delete] so a mistaken cleanup can still be undone by the user.
- */
 object WindowsFileActions {
 
     private const val FILE_ATTRIBUTE_REPARSE_POINT = 0x400
@@ -103,7 +97,6 @@ object WindowsFileActions {
             if (attributes.isSymbolicLink || isReparsePoint(path)) return false
             true
         } catch (_: Exception) {
-            // If the attributes cannot be read the item may already be gone or locked.
             false
         }
     }

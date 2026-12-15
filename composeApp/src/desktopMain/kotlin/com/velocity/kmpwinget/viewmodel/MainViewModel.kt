@@ -68,7 +68,6 @@ class MainViewModel(
     private var cleanupJob: Job? = null
     private var uninstallDataJob: Job? = null
 
-    // Authoritative in-memory cache of package ID to available upgrade version
     private val knownUpgradeMap = mutableMapOf<String, String>()
 
     init {
@@ -230,7 +229,6 @@ class MainViewModel(
             }
             is MainUiIntent.LaunchDiskCleanup -> {
                 viewModelScope.launch {
-                    // Silently spawn cleanmgr without opening operation dialog
                     systemToolsUseCase.openDiskCleanup()
                 }
             }
@@ -825,7 +823,6 @@ class MainViewModel(
             )
         }
 
-        // packagesJob: collects the registry snapshot first, then the authoritative WinGet list.
         packagesJob?.cancel()
         packagesJob = viewModelScope.launch {
             try {
@@ -881,13 +878,9 @@ class MainViewModel(
             }
         }
 
-        // upgradesJob: publish known updates first, then enrich with local app matches.
-        // Local app resolution can be slow (one catalog query per local app), so it must never
-        // block the Updates tab from showing the WinGet/MSStore results.
         upgradesJob?.cancel()
         upgradesJob = viewModelScope.launch {
             try {
-                // Wait for the installed package list so the candidate set is complete.
                 packagesJob?.join()
                 _uiState.update {
                     it.copy(
@@ -903,12 +896,9 @@ class MainViewModel(
                     }
                 }
 
-                // Publish the fast results immediately. The tab shows this list while the local
-                // app scan continues; the loader only remains when there is nothing to show yet.
                 publishUpdateState(baselineUpdates, emptyList(), checking = true)
                 refreshSystemStats()
 
-                // Enrich with local/ARP packages that need a catalog lookup.
                 val currentPackages = _uiState.value.allPackages
                 _uiState.update {
                     it.copy(
@@ -961,7 +951,6 @@ class MainViewModel(
             }
         }
 
-        // driversJob: enumerates the driver store, then checks the Windows Update Agent.
         driversJob?.cancel()
         driversJob = viewModelScope.launch {
             try {
@@ -990,8 +979,6 @@ class MainViewModel(
                     refreshSystemStats()
                 }
 
-                // Resolve available driver updates through the Windows Update Agent.
-                // The repository caches the WUA search, so repeated refreshes stay cheap.
                 val currentDrivers = _uiState.value.drivers
                 if (currentDrivers.isNotEmpty()) {
                     _uiState.update {
@@ -1189,7 +1176,6 @@ class MainViewModel(
                     break
                 }
 
-                // Update task to IN_PROGRESS
                 _uiState.update { state ->
                     val updated = state.backgroundQueue.tasks.map {
                         if (it.id == nextTask.id) {
@@ -1233,7 +1219,6 @@ class MainViewModel(
                     isTaskSuccess = false
                 }
 
-                // Mark task as COMPLETED or FAILED
                 _uiState.update { state ->
                     val updated = state.backgroundQueue.tasks.map {
                         if (it.id == nextTask.id) {

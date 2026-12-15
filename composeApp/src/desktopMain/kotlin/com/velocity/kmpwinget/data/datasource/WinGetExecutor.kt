@@ -11,14 +11,8 @@ data class CommandExecutionResult(
     val isSuccess: Boolean
 )
 
-/**
- * Thin WinGet-specific facade over [ProcessRunner]. All process lifetime,
- * draining and cancellation semantics live in the runner; this object only
- * knows where `winget.exe` is and what its exit codes mean.
- */
 object WinGetExecutor {
 
-    /** `winget` reports "no applicable upgrade/update found" with this code. */
     const val EXIT_NO_APPLICABLE_UPDATE = -1978335189
 
     private val wingetExecutable: String by lazy {
@@ -48,13 +42,6 @@ object WinGetExecutor {
         return "winget"
     }
 
-    /**
-     * Executes a winget command and returns the full output with its real
-     * exit code. [CommandExecutionResult.isSuccess] is true for exit code 0
-     * and for the documented "no applicable update found" code, which
-     * callers that need a state change (upgrade/uninstall) must still
-     * verify against the installed package list.
-     */
     suspend fun execute(vararg args: String): CommandExecutionResult = withContext(Dispatchers.IO) {
         val result = ProcessRunner.runCapture(
             command = listOf(wingetExecutable) + args,
@@ -70,11 +57,6 @@ object WinGetExecutor {
         )
     }
 
-    /**
-     * Streams a mutating winget command (upgrade/install/uninstall) line by
-     * line and returns its real exit code once the whole process tree —
-     * including any installer wizard the command spawned — has finished.
-     */
     suspend fun streamExecutionResult(
         vararg args: String,
         onLine: suspend (String) -> Unit

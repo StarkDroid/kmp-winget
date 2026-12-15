@@ -43,7 +43,6 @@ fun EmptyStateView(
             verticalArrangement = Arrangement.Center
         ) {
             if (searchQuery.isNotEmpty()) {
-                // No search results
                 Box(
                     modifier = Modifier
                         .size(64.dp)
@@ -111,7 +110,6 @@ fun EmptyStateView(
                     }
                 }
             } else if (activeTab == NavigationTab.UPGRADES_AVAILABLE) {
-                // All apps up to date
                 Box(
                     modifier = Modifier
                         .size(68.dp)

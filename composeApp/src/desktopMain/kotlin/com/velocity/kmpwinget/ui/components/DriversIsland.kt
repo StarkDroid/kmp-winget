@@ -88,7 +88,6 @@ fun DriversIsland(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Driver Search Box
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -156,7 +155,6 @@ fun DriversIsland(
                         }
                     }
 
-                    // Driver Class Filter Dropdown Menu
                     Box {
                         Box(
                             modifier = Modifier
@@ -254,7 +252,6 @@ fun DriversIsland(
                         }
                     }
 
-                    // Scan Plug & Play Devices Button
                     Box(
                         modifier = Modifier
                             .subtleIslandControl(shape = RoundedCornerShape(8.dp), isDarkMode = isDarkMode)
@@ -284,7 +281,6 @@ fun DriversIsland(
                         }
                     }
 
-                    // Refresh Button
                     Box(
                         modifier = Modifier
                             .subtleIslandControl(shape = RoundedCornerShape(8.dp), isDarkMode = isDarkMode)

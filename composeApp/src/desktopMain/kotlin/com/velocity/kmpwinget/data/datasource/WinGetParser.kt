@@ -9,9 +9,6 @@ object WinGetParser {
 
     private data class ColumnPos(val name: String, val start: Int)
 
-    /**
-     * Parses the output of `winget list` or `winget search` using dynamic column boundaries.
-     */
     fun parseListOutput(output: String): List<Package> {
         if (output.isBlank()) return emptyList()
 
@@ -29,7 +26,6 @@ object WinGetParser {
         val headerLine = lines[headerIndex]
         val separatorIndex = headerIndex + 1
 
-        // Detect all column starts dynamically
         val columns = mutableListOf<ColumnPos>()
         columns.add(ColumnPos("Name", 0))
 
@@ -98,14 +94,10 @@ object WinGetParser {
         return packages
     }
 
-    /**
-     * Parses the output of `winget show` to extract exact package details (full untruncated ID and version).
-     */
     fun parseShowOutput(output: String): PackageDetails? {
         if (output.isBlank()) return null
         val lines = output.lines()
 
-        // Single package matched: "Found <Name> [<Id>]"
         val foundLine = lines.firstOrNull { it.startsWith("Found ", ignoreCase = true) }
         if (foundLine != null) {
             val name = foundLine.removePrefix("Found ").substringBefore("[").trim()
@@ -125,7 +117,6 @@ object WinGetParser {
             }
         }
 
-        // Multiple packages list table from winget show
         val table = parseListOutput(output)
         val first = table.firstOrNull()
         if (first != null && first.id.isNotEmpty()) {
@@ -140,9 +131,6 @@ object WinGetParser {
         return null
     }
 
-    /**
-     * Parses the full output of `winget show` to extract all metadata fields.
-     */
     fun parseFullPackageDetails(output: String, pkg: Package): PackageDetails {
         if (output.isBlank()) {
             return PackageDetails(
@@ -212,7 +200,6 @@ object WinGetParser {
                 continue
             }
 
-            // Check header "Found <Name> [<Id>]"
             if (trimLine.startsWith("Found ", ignoreCase = true) && trimLine.contains("[") && trimLine.contains("]")) {
                 flushMultiLine()
                 val parsedName = trimLine.removePrefix("Found ").substringBefore("[").trim()
@@ -222,7 +209,6 @@ object WinGetParser {
                 continue
             }
 
-            // Check known key-value fields
             when {
                 trimLine.startsWith("Publisher Support Url:", ignoreCase = true) || trimLine.startsWith("Publisher Support URL:", ignoreCase = true) -> {
                     flushMultiLine()
@@ -330,7 +316,6 @@ object WinGetParser {
         }
         flushMultiLine()
 
-        // Infer architecture if not explicitly provided
         if (architecture.isNullOrBlank()) {
             val urlOrId = (installerUrl ?: "") + " " + id
             when {

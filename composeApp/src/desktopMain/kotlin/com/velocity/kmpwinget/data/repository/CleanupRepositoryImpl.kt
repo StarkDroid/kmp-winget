@@ -73,8 +73,6 @@ class CleanupRepositoryImpl : ICleanupRepository {
             val outcome = WindowsDriverCleaner.remove(target, onProgress)
             if (outcome.success) {
                 deleted += item
-                // Several oem packages can share one repository folder; only count the
-                // space when the folder itself is actually gone.
                 if (item.sizeBytes > 0L && !File(item.path).exists()) {
                     reclaimedBytes += item.sizeBytes
                 }
@@ -94,8 +92,6 @@ class CleanupRepositoryImpl : ICleanupRepository {
         val removedRoots = mutableListOf<String>()
         val separator = File.separator
 
-        // Remove parents before children so a selected folder chain does not
-        // produce failures for subfolders that are already inside the bin.
         val ordered = fileItems.sortedBy { it.path.length }
 
         ordered.forEachIndexed { index, item ->
@@ -130,8 +126,6 @@ class CleanupRepositoryImpl : ICleanupRepository {
     }
 
     override fun revealInExplorer(item: CleanupItem): Boolean {
-        // Driver leftovers live behind an administrator-only Driver Store folder, so
-        // reveal them where they are actionable instead of in Explorer.
         if (item.driverTarget != null) {
             return try {
                 ProcessBuilder("devmgmt.msc").start()

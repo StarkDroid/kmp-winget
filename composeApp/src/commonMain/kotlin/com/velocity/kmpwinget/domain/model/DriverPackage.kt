@@ -28,12 +28,6 @@ enum class DriverClass(val displayName: String) {
     }
 }
 
-/**
- * A driver package installed in the Windows Driver Store.
- *
- * [availableVersion] and [availableUpdateTitle] are populated exclusively from the
- * Windows Update Agent (WUA) driver search, never from a heuristic WinGet lookup.
- */
 data class DriverPackage(
     val publishedName: String,
     val originalName: String,
