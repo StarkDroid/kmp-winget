@@ -15,6 +15,10 @@ enum class CleanupMode(
     REGISTRY_CLEANING(
         title = "Registry Cleaning",
         description = "Broken uninstall, startup and stale application references. Backed up before removal."
+    ),
+    LEFTOVER_DRIVERS(
+        title = "Leftover Drivers",
+        description = "Driver packages, virtual devices and driver services left behind by uninstalled software. Removed through Windows PnP."
     )
 }
 
@@ -26,7 +30,9 @@ enum class CleanupCategory(val displayName: String) {
     REGISTRY_STARTUP("Registry · Startup"),
     REGISTRY_SHARED_DLL("Registry · Shared DLL"),
     REGISTRY_MUICACHE("Registry · MuiCache"),
-    REGISTRY_APP_PATH("Registry · App Path")
+    REGISTRY_APP_PATH("Registry · App Path"),
+    DRIVER_PACKAGE("Driver Package"),
+    DRIVER_SERVICE("Driver Service")
 }
 
 /**
@@ -69,12 +75,30 @@ data class RegistryCleanupTarget(
 }
 
 /**
- * A single folder, file or registry entry discovered by a cleanup scan.
+ * A driver package targeted by a leftover-driver cleanup item.
+ *
+ * Driver packages cannot go to the Recycle Bin, so removal happens through Windows
+ * PnP tooling: [deviceInstanceIds] are removed first so virtual devices such as
+ * root-enumerated cables disappear, then the package itself is deleted from the
+ * Driver Store. [residualRegistryKeys] are service keys that still reference the
+ * package; they are exported to a `.reg` backup before being removed.
+ */
+data class DriverCleanupTarget(
+    val publishedNames: List<String>,
+    val originalName: String,
+    val providerName: String,
+    val deviceInstanceIds: List<String> = emptyList(),
+    val residualRegistryKeys: List<RegistryCleanupTarget> = emptyList()
+)
+
+/**
+ * A single folder, file, registry entry or driver package discovered by a cleanup scan.
  *
  * [path] is the absolute path shown to the user and used for reveal/delete actions.
  * The UI identity is [id], which is case-insensitive to match Windows path semantics.
  * Registry items carry a [registryTarget] and are backed up before removal instead
- * of being moved to the Recycle Bin.
+ * of being moved to the Recycle Bin. Driver packages carry a [driverTarget] and are
+ * removed through the Windows PnP tooling.
  */
 data class CleanupItem(
     val path: String,
@@ -89,7 +113,8 @@ data class CleanupItem(
     val reason: String,
     val safety: CleanupSafety,
     val safetyReason: String,
-    val registryTarget: RegistryCleanupTarget? = null
+    val registryTarget: RegistryCleanupTarget? = null,
+    val driverTarget: DriverCleanupTarget? = null
 ) {
     val id: String
         get() = path.lowercase()

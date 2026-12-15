@@ -22,10 +22,15 @@ interface ICleanupRepository {
         onProgress: (CleanupScanProgress) -> Unit
     ): List<CleanupItem>
 
+    suspend fun scanDriverLeftovers(
+        activeAppNames: List<String>,
+        onProgress: (CleanupScanProgress) -> Unit
+    ): List<CleanupItem>
+
     suspend fun deleteItems(
         items: List<CleanupItem>,
         onProgress: (String) -> Unit
     ): CleanupDeleteReport
 
-    fun revealInExplorer(path: String): Boolean
+    fun revealInExplorer(item: CleanupItem): Boolean
 }
