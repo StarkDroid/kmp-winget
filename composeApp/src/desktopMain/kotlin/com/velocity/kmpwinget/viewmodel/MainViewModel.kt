@@ -503,7 +503,9 @@ class MainViewModel(
         val mode = current.mode
         val drive = _uiState.value.cleanup.selectedDriveRoot ?: "C:\\"
 
-        if (mode == CleanupMode.LEFTOVER_APPDATA && _uiState.value.allPackages.isEmpty()) {
+        if ((mode == CleanupMode.LEFTOVER_APPDATA || mode == CleanupMode.LEFTOVER_DRIVERS) &&
+            _uiState.value.allPackages.isEmpty()
+        ) {
             _uiState.update { state ->
                 state.copy(
                     cleanup = state.cleanup.copy(
@@ -525,6 +527,7 @@ class MainViewModel(
                         CleanupMode.LEFTOVER_APPDATA -> "Looking for leftover app data..."
                         CleanupMode.EMPTY_FOLDERS -> "Searching $drive for empty folder chains..."
                         CleanupMode.REGISTRY_CLEANING -> "Scanning registry references..."
+                        CleanupMode.LEFTOVER_DRIVERS -> "Scanning driver packages and services..."
                     },
                     selectedIds = emptySet(),
                     resultMessage = null,
@@ -550,6 +553,10 @@ class MainViewModel(
                     CleanupMode.REGISTRY_CLEANING -> cleanupUseCase.findRegistryIssues(
                         onProgress = ::updateCleanupStatus
                     )
+                    CleanupMode.LEFTOVER_DRIVERS -> cleanupUseCase.findDriverLeftovers(
+                        packages = _uiState.value.allPackages,
+                        onProgress = ::updateCleanupStatus
+                    )
                 }
 
                 _uiState.update { state ->
@@ -566,6 +573,10 @@ class MainViewModel(
                         CleanupMode.REGISTRY_CLEANING -> state.cleanup.copy(
                             registryItems = items,
                             hasScannedRegistry = true
+                        )
+                        CleanupMode.LEFTOVER_DRIVERS -> state.cleanup.copy(
+                            driverItems = items,
+                            hasScannedDrivers = true
                         )
                     }
                     val safeCount = items.count { it.safety == CleanupSafety.SAFE }
@@ -650,17 +661,28 @@ class MainViewModel(
 
                 _uiState.update { state ->
                     val deletedIds = report.deleted.map { it.id }.toSet()
-                    val isRegistry = state.cleanup.mode == CleanupMode.REGISTRY_CLEANING
                     val message = buildString {
-                        if (isRegistry) {
-                            append("Removed ${report.deleted.size} of ${selected.size} registry item(s)")
-                            if (report.backupLocation != null) {
-                                append(". A backup was saved to ${report.backupLocation} — double-click a .reg file there to restore")
+                        when (state.cleanup.mode) {
+                            CleanupMode.REGISTRY_CLEANING -> {
+                                append("Removed ${report.deleted.size} of ${selected.size} registry item(s)")
+                                if (report.backupLocation != null) {
+                                    append(". A backup was saved to ${report.backupLocation} — double-click a .reg file there to restore")
+                                }
                             }
-                        } else {
-                            append("Moved ${report.deleted.size} of ${selected.size} item(s) to the Recycle Bin")
-                            if (report.reclaimedBytes > 0L) {
-                                append(" and reclaimed ${Formatting.bytes(report.reclaimedBytes)}")
+                            CleanupMode.LEFTOVER_DRIVERS -> {
+                                append("Removed ${report.deleted.size} of ${selected.size} leftover driver item(s)")
+                                if (report.reclaimedBytes > 0L) {
+                                    append(" and reclaimed ${Formatting.bytes(report.reclaimedBytes)}")
+                                }
+                                if (report.backupLocation != null) {
+                                    append(". Driver service backups were saved to ${report.backupLocation}")
+                                }
+                            }
+                            else -> {
+                                append("Moved ${report.deleted.size} of ${selected.size} item(s) to the Recycle Bin")
+                                if (report.reclaimedBytes > 0L) {
+                                    append(" and reclaimed ${Formatting.bytes(report.reclaimedBytes)}")
+                                }
                             }
                         }
                         if (report.failed.isNotEmpty()) {
@@ -675,6 +697,7 @@ class MainViewModel(
                             leftoverItems = state.cleanup.leftoverItems.filterNot { it.id in deletedIds },
                             emptyFolderItems = state.cleanup.emptyFolderItems.filterNot { it.id in deletedIds },
                             registryItems = state.cleanup.registryItems.filterNot { it.id in deletedIds },
+                            driverItems = state.cleanup.driverItems.filterNot { it.id in deletedIds },
                             selectedIds = state.cleanup.selectedIds - deletedIds,
                             isDeleting = false,
                             scanStatus = "Cleanup complete.",
