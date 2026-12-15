@@ -120,6 +120,7 @@ fun MainScreen(
                 totalBytes = uiState.cleanup.selectedSizeBytes,
                 unsafeCount = uiState.cleanup.selectedUnsafeCount,
                 isRegistryCleaning = uiState.cleanup.mode == CleanupMode.REGISTRY_CLEANING,
+                isDriverCleaning = uiState.cleanup.mode == CleanupMode.LEFTOVER_DRIVERS,
                 isDarkMode = isDarkMode,
                 onConfirm = { viewModel.onIntent(MainUiIntent.ConfirmCleanupDelete) },
                 onDismiss = { viewModel.onIntent(MainUiIntent.DismissCleanupDelete) }
