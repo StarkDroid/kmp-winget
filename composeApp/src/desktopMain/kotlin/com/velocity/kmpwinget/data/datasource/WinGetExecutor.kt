@@ -1,14 +1,8 @@
 package com.velocity.kmpwinget.data.datasource
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
-import java.io.BufferedReader
 import java.io.File
-import java.io.InputStreamReader
-import java.nio.charset.StandardCharsets
 
 data class CommandExecutionResult(
     val exitCode: Int,
@@ -17,14 +11,21 @@ data class CommandExecutionResult(
     val isSuccess: Boolean
 )
 
+/**
+ * Thin WinGet-specific facade over [ProcessRunner]. All process lifetime,
+ * draining and cancellation semantics live in the runner; this object only
+ * knows where `winget.exe` is and what its exit codes mean.
+ */
 object WinGetExecutor {
+
+    /** `winget` reports "no applicable upgrade/update found" with this code. */
+    const val EXIT_NO_APPLICABLE_UPDATE = -1978335189
 
     private val wingetExecutable: String by lazy {
         findWinGetPath()
     }
 
     private fun findWinGetPath(): String {
-        // Test standard command in PATH
         try {
             val process = ProcessBuilder("winget", "--version")
                 .redirectErrorStream(true)
@@ -36,7 +37,6 @@ object WinGetExecutor {
             }
         } catch (_: Throwable) {}
 
-        // Check LocalAppData WindowsApps
         val localAppData = System.getenv("LOCALAPPDATA")
         if (localAppData != null) {
             val candidate = File(localAppData, "Microsoft\\WindowsApps\\winget.exe")
@@ -45,94 +45,43 @@ object WinGetExecutor {
             }
         }
 
-        // Fallback to standard winget
         return "winget"
     }
 
     /**
-     * Executes a winget command and returns the full output.
+     * Executes a winget command and returns the full output with its real
+     * exit code. [CommandExecutionResult.isSuccess] is true for exit code 0
+     * and for the documented "no applicable update found" code, which
+     * callers that need a state change (upgrade/uninstall) must still
+     * verify against the installed package list.
      */
     suspend fun execute(vararg args: String): CommandExecutionResult = withContext(Dispatchers.IO) {
-        val commandList = mutableListOf(wingetExecutable).apply {
-            addAll(args)
-        }
-
-        try {
-            val processBuilder = ProcessBuilder(commandList)
-            processBuilder.environment()["PYTHONIOENCODING"] = "utf-8"
-            val process = processBuilder.start()
-
-            val stdoutBuilder = StringBuilder()
-            val stderrBuilder = StringBuilder()
-
-            val stdoutReader = BufferedReader(InputStreamReader(process.inputStream, StandardCharsets.UTF_8))
-            val stderrReader = BufferedReader(InputStreamReader(process.errorStream, StandardCharsets.UTF_8))
-
-            val stdoutThread = Thread {
-                try {
-                    var line: String?
-                    while (stdoutReader.readLine().also { line = it } != null) {
-                        stdoutBuilder.appendLine(line)
-                    }
-                } catch (_: Throwable) {}
-            }
-
-            val stderrThread = Thread {
-                try {
-                    var line: String?
-                    while (stderrReader.readLine().also { line = it } != null) {
-                        stderrBuilder.appendLine(line)
-                    }
-                } catch (_: Throwable) {}
-            }
-
-            stdoutThread.start()
-            stderrThread.start()
-
-            val exitCode = process.waitFor()
-            stdoutThread.join(5000)
-            stderrThread.join(5000)
-
-            val stdout = stdoutBuilder.toString().trim()
-            val stderr = stderrBuilder.toString().trim()
-
-            CommandExecutionResult(
-                exitCode = exitCode,
-                stdout = stdout,
-                stderr = stderr,
-                isSuccess = exitCode == 0 || (exitCode == -1978335189) // WinGet "No applicable update found" code
-            )
-        } catch (e: Exception) {
-            CommandExecutionResult(
-                exitCode = -1,
-                stdout = "",
-                stderr = e.message ?: "Failed to execute winget",
-                isSuccess = false
-            )
-        }
+        val result = ProcessRunner.runCapture(
+            command = listOf(wingetExecutable) + args,
+            timeoutMs = 10 * 60 * 1000L,
+            waitForProcessTree = false
+        )
+        val exitCode = result.exitCode ?: -1
+        CommandExecutionResult(
+            exitCode = exitCode,
+            stdout = result.stdout,
+            stderr = result.stderr,
+            isSuccess = exitCode == 0 || exitCode == EXIT_NO_APPLICABLE_UPDATE
+        )
     }
 
     /**
-     * Streams command output line-by-line for live terminal progress feedback.
+     * Streams a mutating winget command (upgrade/install/uninstall) line by
+     * line and returns its real exit code once the whole process tree —
+     * including any installer wizard the command spawned — has finished.
      */
-    fun streamExecution(vararg args: String): Flow<String> = flow {
-        val commandList = mutableListOf(wingetExecutable).apply {
-            addAll(args)
-        }
-
-        val process = ProcessBuilder(commandList)
-            .redirectErrorStream(true)
-            .start()
-
-        val reader = BufferedReader(InputStreamReader(process.inputStream, StandardCharsets.UTF_8))
-        try {
-            var line: String?
-            while (reader.readLine().also { line = it } != null) {
-                line?.takeIf { it.isNotBlank() }?.let { emit(it) }
-            }
-        } finally {
-            reader.close()
-            process.destroy()
-        }
-    }.flowOn(Dispatchers.IO)
+    suspend fun streamExecutionResult(
+        vararg args: String,
+        onLine: suspend (String) -> Unit
+    ): ProcessRunResult = ProcessRunner.runStreaming(
+        command = listOf(wingetExecutable) + args,
+        timeoutMs = ProcessRunner.INSTALL_TIMEOUT_MS,
+        waitForProcessTree = true,
+        onLine = onLine
+    )
 }
