@@ -96,4 +96,5 @@
 	<li>A cancelled UAC prompt aborts the install cleanly; nothing is changed.</li>
 	<li>Driver rollback is handled by Windows, not by this app. Use Device Manager if a new driver misbehaves.</li>
 	<li>Temperature sensors are hardware-specific and are covered in <a href={resolve('/docs/system/')}>System tools</a>.</li>
+	<li>Orphaned driver packages whose app or device is gone are handled separately in <a href={resolve('/docs/cleanup/')}>Cleanup → Leftover drivers</a>, with safety scoring and PnP removal.</li>
 </ul>

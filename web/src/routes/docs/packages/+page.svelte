@@ -91,6 +91,16 @@
 	<code>winget upgrade --id</code>. When the vendor only supports a fresh installer, it falls
 	back to <code>winget install --id</code> so an in-place upgrade can still complete.
 </p>
+<p>
+	Every update is verified afterwards against the installed version. Vendor installers
+	sometimes exit successfully without changing anything — for example, name-similar products
+	built for other environments. When the version did not move, the app escalates instead of
+	claiming success: it retries interactively (so you can drive the vendor wizard yourself) and
+	only reports success once the new version is actually installed. The update source is chosen
+	per package: exact WinGet/Store identities use WinGet, Scoop-managed installs use
+	<code>scoop update</code>, and local packages fall back to the vendor installer registered on
+	the machine.
+</p>
 
 <h2 id="local-apps">Local and non-WinGet apps</h2>
 <p>
@@ -102,11 +112,13 @@
 	<li>Strip vendor suffixes, architecture tags and version numbers from the display name.</li>
 	<li>Search WinGet for candidate packages.</li>
 	<li>Use <code>VersionComparator.isNewer</code> to decide whether an update really exists.</li>
-	<li>Attach the matched identifier and the available version to the local row.</li>
+	<li>Attach the matched identifier and the available version only on a confident match: the
+		normalized names must be equivalent, so product variants (for example a cloud edition of a
+		desktop app) are never silently substituted.</li>
 </ul>
 <p>
-	False positives are possible when a registry name is generic. Check the matched identifier
-	before updating, especially for apps with a custom vendor updater.
+	Matches are deliberately strict. When no confident match exists, updates for that package go
+	through the vendor installer registered for it instead of a guessed catalogue entry.
 </p>
 
 <h2 id="uninstall">Uninstall a package</h2>
@@ -114,9 +126,17 @@
 <ol>
 	<li>For local/ARP packages, run the registered <code>QuietUninstallString</code> or <code>UninstallString</code>.</li>
 	<li>If that is unavailable or fails, fall back to <code>winget uninstall --id</code>.</li>
-	<li>Translate MsiExec <code>/I</code> verbs to <code>/X</code> and append <code>/qn /norestart</code>.</li>
-	<li>After a successful uninstall, optionally move matching app-data folders to the Recycle Bin.</li>
+	<li>Translate MsiExec <code>/I</code> verbs to <code>/X</code> and append <code>/qn /norestart</code> for unattended runs.</li>
+	<li>If the package is still installed afterwards, retry interactively so you can drive the
+		vendor wizard yourself.</li>
+	<li>After a verified uninstall, optionally move matching app-data folders to the Recycle Bin.</li>
 </ol>
+<p>
+	An uninstall only counts as successful once the package is verifiably gone from the installed
+	list. Batch uninstalls are strictly sequential: each package — including any interactive
+	uninstaller window it opens — finishes completely before the next one starts, so wizards
+	never pile up and nothing is reported done early.
+</p>
 
 <p>
 	The confirmation dialog has two opt-in options. <strong>Also remove app data</strong> shows a

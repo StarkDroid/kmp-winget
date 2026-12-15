@@ -16,6 +16,8 @@
 ---
 
 ## Project Overview & Tech Stack
+- **What this project is**: KMP WinGet Package Manager — a native Windows desktop front end for the real `winget.exe` that also covers what WinGet alone cannot: local EXE/MSI apps from the registry, Windows Update Agent driver updates, safety-scored cleanup (files, registry, leftover drivers) and complete uninstall. One calm window for keeping a Windows 10/11 PC maintained.
+- **Goals / non-goals**: Local-first and private (no accounts, no telemetry, no cloud); verified operations over optimistic ones (an update/uninstall only reports success when the installed state proves it); reversible destruction (Recycle Bin or `.reg` backups). It is deliberately *not* an app store for discovering new packages and *not* a general PC-cleansing suite — use WinGet search for discovery.
 - **Project Type**: Kotlin Multiplatform Desktop Application targeting Windows 10 & 11.
 - **UI Framework**: Compose Multiplatform 1.12.2 (Material 3 / Compose Desktop).
 - **Language & Build**: Kotlin 2.4.21, Gradle 9.9.3 (wrapper).
@@ -27,12 +29,15 @@
 
 ## Architecture & Module Structure
 ```
-composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
+composeApp/src/
+└── (domain/ in commonMain — pure Kotlin; everything else in desktopMain)
+    └── kotlin/com/velocity/kmpwinget/
 ├── core/
 │   ├── BuildConfig.kt                 # App version and build constants
 │   └── Formatting.kt                  # Shared byte-size and date formatting
 ├── data/
 │   ├── datasource/
+│   │   ├── ProcessRunner.kt           # Shared process execution: exit codes, tree completion, kill-on-cancel
 │   │   ├── WinGetExecutor.kt          # Direct WinGet CLI process runner (UTF-8, IO-streaming)
 │   │   ├── WinGetParser.kt            # Positional column and fallback tokenizer for CLI output
 │   │   ├── WindowsRegistryScanner.kt  # JNA Win32 Registry scanner for instant (<30ms) app discovery
@@ -143,17 +148,22 @@ scripts/
 ## Core Invariants & Engineering Best Practices
 
 ### 1. Process Execution & WinGet
-- **Direct CLI Execution**: Always invoke `winget.exe` directly via `ProcessBuilder` (never spawn PowerShell as an intermediary).
-- **Stream I/O Concurrently**: Read stdout and stderr on separate background threads with UTF-8 encoding to prevent process deadlocks.
-- **Safety Flags**: WinGet upgrade and uninstall commands must include `--disable-interactivity --accept-package-agreements --accept-source-agreements --silent`.
+- **Direct CLI Execution**: Always invoke `winget.exe` directly via `ProcessBuilder` (never spawn PowerShell as an intermediary — except Scoop itself, which is a PowerShell app and only ever drives packages Scoop manages).
+- **One Runner**: All external processes go through `ProcessRunner` (`data/datasource/`). It drains stdout/stderr concurrently (UTF-8; pass the console charset for `pnputil`), always returns the real exit code, and on cancellation/timeout kills the whole process tree. Never infer success from output text.
+- **Tree Completion**: Installer/uninstaller launchers often exit while their wizard child keeps running. Mutating operations must wait for the recorded process tree to finish (`waitForProcessTree`) before reporting or starting the next operation.
+- **Safety Flags**: Unattended WinGet upgrade/install/uninstall commands include `--disable-interactivity --accept-package-agreements --accept-source-agreements --silent`. Interactive escalation (below) drops `--silent`/`--disable-interactivity` so the vendor wizard can be driven by the user.
+- **Verified Completion**: An upgrade reports success only when the installed version afterwards satisfies the expected version (`isUpgradeVerified`); an uninstall only when the package is verifiably gone (`isPackageRemoved`: ARP entry absent and `winget list` no longer contains the ID). Exit code 0 from an installer is a hint, never proof — vendor installers routinely exit 0 without changing anything.
+- **Source Selection**: `PackageUpdatePlanner` (domain service) picks the update source per package: exact WinGet/MSStore identity → WinGet silent then interactive; confident local→WinGet match (`matchedWingetId`) → WinGet silent/interactive, then the vendor installer on disk; unmatched local packages → vendor installer first, WinGet interactive last; Scoop-managed installs → `scoop update`. Stop at the first source that verifies.
+- **Silent → Interactive Escalation**: If a silent attempt finishes without the verified state change, escalate to the interactive attempt instead of claiming success or giving up. If nothing verifies, report an honest error naming the version that is still installed.
+- **Sequential Mutating Operations**: Upgrades, uninstalls and batch uninstalls are serialized by one `Mutex` in `PackageRepositoryImpl`. Batch uninstall waits for each package to finish (tree + verification) before starting the next; never parallelize installer processes.
 
 ### 2. Version Verification & Non-WinGet Packages
 - **Source of Truth**: Always use `VersionComparator.isNewer(currentVersion, availableVersion)` to verify that an available version is strictly newer before marking `hasUpdate = true`.
 - **Local Application Resolution**: When an app is detected from the Windows Registry (ARP entry) without WinGet metadata:
   - Query WinGet repository with a sanitized search name.
   - Check version validity with `VersionComparator`.
-  - Attach `matchedWingetId` and `availableVersion`.
-  - When upgrading, execute `winget upgrade --id <matchedId>` with automatic fallback to `winget install --id <matchedId>` for in-place vendor installer upgrades.
+  - Attach `matchedWingetId` and `availableVersion` only on a *confident* match (`isConfidentNameMatch`): normalized name token sets must be equal and version families must agree. Substring matches are rejected — they silently upgrade to different product variants (the desktop "AMD Software" ARP entry must not be treated as "AMD Software: Cloud Edition").
+  - When upgrading, the source order comes from `PackageUpdatePlanner` (see §1); every attempt is verified against the installed version afterwards.
 
 ### 3. Driver Updates
 - **Installed Drivers**: Enumerate the Windows Driver Store with `pnputil.exe /enum-drivers`; parse output with the system code page, not UTF-8.
