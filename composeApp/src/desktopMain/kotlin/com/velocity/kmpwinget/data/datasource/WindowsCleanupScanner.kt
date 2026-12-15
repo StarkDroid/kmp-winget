@@ -793,7 +793,9 @@ object WindowsCleanupScanner {
             CleanupCategory.REGISTRY_STARTUP,
             CleanupCategory.REGISTRY_SHARED_DLL,
             CleanupCategory.REGISTRY_MUICACHE,
-            CleanupCategory.REGISTRY_APP_PATH -> APP_DATA_SAFE_AFTER_DAYS
+            CleanupCategory.REGISTRY_APP_PATH,
+            CleanupCategory.DRIVER_PACKAGE,
+            CleanupCategory.DRIVER_SERVICE -> APP_DATA_SAFE_AFTER_DAYS
         }
 
         return when {
