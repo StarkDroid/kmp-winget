@@ -14,7 +14,7 @@ interface IPackageRepository {
         forceRefresh: Boolean = false,
         onProgress: ((processed: Int, total: Int) -> Unit)? = null
     ): List<Package>
-    suspend fun upgradePackage(packageId: String, packageName: String, matchedWingetId: String? = null): Flow<OperationResult>
+    suspend fun upgradePackage(pkg: Package): Flow<OperationResult>
     suspend fun uninstallPackage(pkg: Package, options: UninstallOptions = UninstallOptions()): Flow<OperationResult>
     suspend fun uninstallMultiplePackages(
         packages: List<Package>,

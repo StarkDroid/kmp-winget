@@ -3,14 +3,19 @@ package com.velocity.kmpwinget.data.repository
 import com.velocity.kmpwinget.core.Formatting
 import com.velocity.kmpwinget.data.datasource.NativeUninstaller
 import com.velocity.kmpwinget.data.datasource.PackageIconResolver
+import com.velocity.kmpwinget.data.datasource.ProcessRunResult
+import com.velocity.kmpwinget.data.datasource.ProcessRunner
 import com.velocity.kmpwinget.data.datasource.WinGetExecutor
 import com.velocity.kmpwinget.data.datasource.WinGetParser
 import com.velocity.kmpwinget.data.datasource.WindowsCleanupScanner
+import com.velocity.kmpwinget.data.datasource.WindowsRegistryCleaner
 import com.velocity.kmpwinget.data.datasource.WindowsRegistryScanner
 import com.velocity.kmpwinget.domain.model.OperationResult
 import com.velocity.kmpwinget.domain.model.Package
 import com.velocity.kmpwinget.domain.model.UninstallOptions
 import com.velocity.kmpwinget.domain.service.PackageDeduplicator
+import com.velocity.kmpwinget.domain.service.PackageUpdatePlanner
+import com.velocity.kmpwinget.domain.service.PackageUpdateSource
 import com.velocity.kmpwinget.domain.model.PackageDetails
 import com.velocity.kmpwinget.domain.service.VersionComparator
 import com.velocity.kmpwinget.domain.repository.IPackageRepository
@@ -23,6 +28,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -39,6 +46,14 @@ class PackageRepositoryImpl : IPackageRepository {
 
     private var cachedPackages: List<Package> = emptyList()
     private var cachedUpgrades: List<Package> = emptyList()
+
+    /**
+     * Serializes every mutating package operation (upgrade, uninstall, batch
+     * uninstall). Vendor installers are interactive processes; running two
+     * at once interleaves wizards and risks corrupting shared components.
+     * Operations queue on this mutex instead of overlapping.
+     */
+    private val operationMutex = Mutex()
 
     private data class CachedLocalResolution(
         val availableVersion: String?,
@@ -267,9 +282,7 @@ class PackageRepositoryImpl : IPackageRepository {
                             }
 
                             val matched = candidates.firstOrNull { cand ->
-                                cand.name.equals(cleanName, ignoreCase = true) ||
-                                        cand.name.contains(cleanName, ignoreCase = true) ||
-                                        cleanName.contains(cand.name, ignoreCase = true)
+                                isConfidentNameMatch(pkg.name, cand.name)
                             }
 
                             if (matched != null && VersionComparator.isNewer(current = pkg.version, available = matched.version)) {
@@ -316,155 +329,306 @@ class PackageRepositoryImpl : IPackageRepository {
         PackageDeduplicator.deduplicate(packages.map { resolvedMap[it.id] ?: it })
     }
 
-    override suspend fun upgradePackage(
-        packageId: String,
-        packageName: String,
-        matchedWingetId: String?
-    ): Flow<OperationResult> = flow {
-        emit(
-            OperationResult.Loading(
-                title = "Updating $packageName",
-                message = "Connecting to repository...",
-                currentProgress = 0.2f
+    override suspend fun upgradePackage(pkg: Package): Flow<OperationResult> = flow {
+        operationMutex.withLock {
+            emit(
+                OperationResult.Loading(
+                    title = "Updating ${pkg.name}",
+                    message = "Connecting to repository...",
+                    currentProgress = 0.1f
+                )
             )
-        )
 
-        val targetId = matchedWingetId ?: if (!packageId.startsWith("ARP\\")) packageId else null
-        val logOutput = StringBuilder()
-        var isSuccess = false
+            val plan = PackageUpdatePlanner.plan(pkg)
+            val targetId = pkg.matchedWingetId
+                ?: pkg.id.takeUnless { it.startsWith("ARP\\", ignoreCase = true) }
+            val logOutput = StringBuilder()
+            var verifiedVersion: String? = null
+            var usedSource: PackageUpdateSource? = null
 
-        val args = if (!targetId.isNullOrBlank()) {
-            listOf("upgrade", "--id", targetId, "--exact", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity")
-        } else {
-            val cleanName = cleanNameForQuery(packageName)
-            listOf("upgrade", "--name", cleanName, "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity")
-        }
-
-        try {
-            WinGetExecutor.streamExecution(*args.toTypedArray()).collect { line ->
+            suspend fun onLine(line: String) {
                 logOutput.appendLine(line)
                 emit(
                     OperationResult.Loading(
-                        title = "Updating $packageName",
-                        message = line.take(80),
-                        currentProgress = 0.6f,
+                        title = "Updating ${pkg.name}",
+                        message = line.take(100),
+                        currentProgress = 0.5f,
                         logOutput = logOutput.toString()
                     )
                 )
-                if (line.contains("Successfully installed", ignoreCase = true) ||
-                    line.contains("No applicable update found", ignoreCase = true)) {
-                    isSuccess = true
-                }
             }
 
-            var finalLog = logOutput.toString()
+            for (source in plan.sources) {
+                coroutineContext.ensureActive()
+                logOutput.appendLine("--- Source: $source (${plan.reason}) ---")
+                onLine("Trying ${source.name.lowercase().replace('_', ' ')} source...")
 
-            // If "No installed package found" or upgrade couldn't match local ARP, run in-place install
-            if (!isSuccess && !targetId.isNullOrBlank() && (finalLog.contains("No installed package found", ignoreCase = true) || finalLog.contains("Failed", ignoreCase = true))) {
-                emit(
-                    OperationResult.Loading(
-                        title = "Updating $packageName",
-                        message = "Running in-place package installer...",
-                        currentProgress = 0.7f,
-                        logOutput = finalLog
-                    )
+                val result = when (source) {
+                    PackageUpdateSource.WINGET_SILENT ->
+                        attemptWingetUpdate(pkg, targetId, silent = true, onLine = ::onLine)
+                    PackageUpdateSource.WINGET_INTERACTIVE ->
+                        attemptWingetUpdate(pkg, targetId, silent = false, onLine = ::onLine)
+                    PackageUpdateSource.VENDOR_INTERACTIVE ->
+                        runVendorInstallerInteractively(pkg, ::onLine)
+                    PackageUpdateSource.SCOOP ->
+                        runScoopUpdate(pkg, ::onLine)
+                } ?: continue
+
+                if (result.timedOut) {
+                    logOutput.appendLine("${pkg.name} installer timed out; stopping that attempt.")
+                    continue
+                }
+
+                val installed = installedVersionOf(pkg, targetId)
+                if (isUpgradeVerified(installed, pkg.availableVersion, pkg.version)) {
+                    verifiedVersion = installed
+                    usedSource = source
+                    break
+                }
+
+                logOutput.appendLine(
+                    "Installer finished (exit ${result.exitCode}) but ${pkg.name} is still on " +
+                        "version ${installed ?: pkg.version}."
                 )
-
-                val installArgs = listOf("install", "--id", targetId, "--exact", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity")
-                WinGetExecutor.streamExecution(*installArgs.toTypedArray()).collect { line ->
-                    logOutput.appendLine(line)
-                    emit(
-                        OperationResult.Loading(
-                            title = "Updating $packageName",
-                            message = line.take(80),
-                            currentProgress = 0.85f,
-                            logOutput = logOutput.toString()
-                        )
-                    )
-                    if (line.contains("Successfully installed", ignoreCase = true)) {
-                        isSuccess = true
-                    }
-                }
-                finalLog = logOutput.toString()
+                onLine("Finished, but the version did not change. Trying the next source...")
             }
 
-            if (isSuccess || finalLog.contains("Successfully installed", ignoreCase = true) || finalLog.contains("No applicable update found", ignoreCase = true)) {
+            if (verifiedVersion != null) {
                 cachedPackages = emptyList()
                 cachedUpgrades = emptyList()
                 emit(
                     OperationResult.Success(
-                        message = "Successfully updated $packageName",
+                        message = "Successfully updated ${pkg.name} to $verifiedVersion",
+                        details = "Verified against the installed package list (source: $usedSource).",
+                        logOutput = logOutput.toString()
+                    )
+                )
+            } else {
+                emit(
+                    OperationResult.Error(
+                        message = "Update could not be verified for ${pkg.name}",
+                        details = "Still on version ${verifiedVersion ?: pkg.version} after trying " +
+                            "${plan.sources.joinToString()} (${plan.reason}). The package may require " +
+                            "a manual update from the vendor.",
+                        logOutput = logOutput.toString()
+                    )
+                )
+            }
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private suspend fun attemptWingetUpdate(
+        pkg: Package,
+        targetId: String?,
+        silent: Boolean,
+        onLine: suspend (String) -> Unit
+    ): ProcessRunResult {
+        val args = wingetUpgradeArgs("upgrade", pkg, targetId, silent)
+        var result = WinGetExecutor.streamExecutionResult(*args.toTypedArray(), onLine = onLine)
+
+        // Some ARP installs are unknown to WinGet as installed packages; the
+        // vendor installer then has to run in-place via `winget install`.
+        if (!targetId.isNullOrBlank() && isNoInstalledPackage(result.output)) {
+            onLine("Running the in-place package installer...")
+            result = WinGetExecutor.streamExecutionResult(
+                *wingetUpgradeArgs("install", pkg, targetId, silent).toTypedArray(),
+                onLine = onLine
+            )
+        }
+        return result
+    }
+
+    private fun wingetUpgradeArgs(verb: String, pkg: Package, targetId: String?, silent: Boolean): List<String> {
+        val base = if (!targetId.isNullOrBlank()) {
+            listOf(verb, "--id", targetId, "--exact")
+        } else {
+            listOf(verb, "--name", cleanNameForQuery(pkg.name))
+        }
+        val flags = if (silent) {
+            listOf("--silent", "--disable-interactivity")
+        } else {
+            emptyList()
+        }
+        return base + flags + listOf("--accept-package-agreements", "--accept-source-agreements")
+    }
+
+    private fun isNoInstalledPackage(output: String): Boolean =
+        output.contains("No installed package found", ignoreCase = true) ||
+            output.contains("No package found matching", ignoreCase = true)
+
+    private suspend fun runVendorInstallerInteractively(
+        pkg: Package,
+        onLine: suspend (String) -> Unit
+    ): ProcessRunResult? {
+        val executable = vendorExecutableFor(pkg) ?: run {
+            onLine("No vendor installer executable was found on disk.")
+            return null
+        }
+        onLine("Opening the vendor installer: $executable")
+        return ProcessRunner.runStreaming(
+            command = listOf(executable),
+            timeoutMs = ProcessRunner.INSTALL_TIMEOUT_MS,
+            waitForProcessTree = true,
+            onLine = onLine
+        )
+    }
+
+    private fun vendorExecutableFor(pkg: Package): String? {
+        val uninstallCommand = pkg.quietUninstallString ?: pkg.uninstallString
+        val uninstallExe = WindowsRegistryCleaner.extractExecutablePath(uninstallCommand)
+        if (uninstallExe != null &&
+            !uninstallExe.endsWith("msiexec.exe", ignoreCase = true) &&
+            File(uninstallExe).exists()
+        ) {
+            return uninstallExe
+        }
+
+        val installLocation = pkg.installLocation?.trim()?.trim('"')
+        if (!installLocation.isNullOrBlank()) {
+            val dir = File(expandEnvVariables(installLocation))
+            PackageIconResolver.findExeInInstallDir(dir, PackageIconResolver.tokensOf(pkg))?.let { return it }
+            val setupLike = dir.listFiles()
+                ?.filter { it.isFile && it.extension.equals("exe", ignoreCase = true) }
+                ?.firstOrNull { file ->
+                    val name = file.name.lowercase()
+                    name.contains("setup") || name.contains("install") || name.contains("update")
+                }
+            if (setupLike != null) return setupLike.absolutePath
+        }
+        return null
+    }
+
+    private suspend fun runScoopUpdate(
+        pkg: Package,
+        onLine: suspend (String) -> Unit
+    ): ProcessRunResult? {
+        val appDir = scoopAppDirFor(pkg) ?: run {
+            onLine("No matching Scoop app directory was found.")
+            return null
+        }
+        val scoopScript = File(
+            System.getProperty("user.home"),
+            "scoop/apps/scoop/current/bin/scoop.ps1"
+        )
+        if (!scoopScript.isFile) {
+            onLine("Scoop itself was not found, so the Scoop update was skipped.")
+            return null
+        }
+        onLine("Updating ${appDir.name} via Scoop...")
+        return ProcessRunner.runStreaming(
+            command = listOf(
+                "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                "-File", scoopScript.absolutePath, "update", appDir.name
+            ),
+            timeoutMs = ProcessRunner.INSTALL_TIMEOUT_MS,
+            waitForProcessTree = true,
+            onLine = onLine
+        )
+    }
+
+    private fun scoopAppDirFor(pkg: Package): File? {
+        val appsDir = File(System.getProperty("user.home"), "scoop/apps")
+        if (!appsDir.isDirectory) return null
+        val targetTokens = PackageIconResolver.tokensOf(pkg)
+        val byIdSegment = pkg.id.substringAfterLast('\\').substringAfterLast('/')
+        return appsDir.listFiles()?.filter { it.isDirectory }?.firstOrNull { dir ->
+            dir.name.equals(byIdSegment, ignoreCase = true) ||
+                PackageIconResolver.tokenize(dir.name) == targetTokens
+        }
+    }
+
+    private fun scoopManifestVersion(pkg: Package): String? {
+        val manifest = File(scoopAppDirFor(pkg) ?: return null, "current/manifest.json")
+        if (!manifest.isFile) return null
+        return Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
+            .find(manifest.readText())
+            ?.groupValues
+            ?.get(1)
+    }
+
+    private suspend fun installedVersionOf(pkg: Package, targetId: String?): String? {
+        scoopManifestVersion(pkg)?.let { return it }
+
+        if (!targetId.isNullOrBlank()) {
+            val result = WinGetExecutor.execute(
+                "list", "--id", targetId, "--exact",
+                "--accept-source-agreements", "--disable-interactivity"
+            )
+            WinGetParser.parseListOutput(result.stdout)
+                .firstOrNull()
+                ?.version
+                ?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
+                ?.let { return it }
+        }
+
+        val arpScan = WindowsRegistryScanner.scanInstalledApps()
+        val byId = arpScan.firstOrNull { it.id.equals(pkg.id, ignoreCase = true) }
+        if (byId != null) return byId.version.takeIf { it.isNotBlank() }
+        val normalized = PackageDeduplicator.normalizeName(pkg.name)
+        return arpScan.firstOrNull {
+            PackageDeduplicator.normalizeName(it.name) == normalized
+        }?.version?.takeIf { it.isNotBlank() }
+    }
+
+    private fun expandEnvVariables(path: String): String =
+        Regex("%([^%]+)%").replace(path) { match ->
+            val name = match.groupValues[1]
+            System.getenv(name) ?: System.getenv(name.uppercase()) ?: match.value
+        }
+
+    override suspend fun uninstallPackage(
+        pkg: Package,
+        options: UninstallOptions
+    ): Flow<OperationResult> = flow {
+        operationMutex.withLock {
+            emit(
+                OperationResult.Loading(
+                    title = "Uninstalling ${pkg.name}",
+                    message = "Preparing the uninstaller...",
+                    currentProgress = 0.2f
+                )
+            )
+
+            val logOutput = StringBuilder()
+            val isSuccess = performUninstall(pkg, options) { line ->
+                logOutput.appendLine(line)
+                emit(
+                    OperationResult.Loading(
+                        title = "Uninstalling ${pkg.name}",
+                        message = line.take(120),
+                        currentProgress = 0.6f,
+                        logOutput = logOutput.toString()
+                    )
+                )
+            }
+
+            val finalLog = logOutput.toString()
+            if (isSuccess) {
+                cachedPackages = emptyList()
+                cachedUpgrades = emptyList()
+                emit(
+                    OperationResult.Success(
+                        message = "Successfully uninstalled ${pkg.name}",
                         logOutput = finalLog
                     )
                 )
             } else {
                 emit(
                     OperationResult.Error(
-                        message = "Update could not be completed for $packageName",
-                        details = finalLog.lines().takeLast(5).joinToString("\n"),
+                        message = "Failed to uninstall ${pkg.name}",
+                        details = finalLog.lines().filter { it.isNotBlank() }.takeLast(6).joinToString("\n"),
                         logOutput = finalLog
                     )
                 )
             }
-        } catch (e: Exception) {
-            emit(
-                OperationResult.Error(
-                    message = "Error during upgrade: ${e.message}",
-                    logOutput = logOutput.toString()
-                )
-            )
-        }
-    }.flowOn(Dispatchers.IO)
-
-    override suspend fun uninstallPackage(
-        pkg: Package,
-        options: UninstallOptions
-    ): Flow<OperationResult> = flow {
-        emit(
-            OperationResult.Loading(
-                title = "Uninstalling ${pkg.name}",
-                message = "Preparing the uninstaller...",
-                currentProgress = 0.2f
-            )
-        )
-
-        val logOutput = StringBuilder()
-        val isSuccess = performUninstall(pkg, options) { line ->
-            logOutput.appendLine(line)
-            emit(
-                OperationResult.Loading(
-                    title = "Uninstalling ${pkg.name}",
-                    message = line.take(120),
-                    currentProgress = 0.6f,
-                    logOutput = logOutput.toString()
-                )
-            )
-        }
-
-        val finalLog = logOutput.toString()
-        if (isSuccess) {
-            cachedPackages = emptyList()
-            cachedUpgrades = emptyList()
-            emit(
-                OperationResult.Success(
-                    message = "Successfully uninstalled ${pkg.name}",
-                    logOutput = finalLog
-                )
-            )
-        } else {
-            emit(
-                OperationResult.Error(
-                    message = "Failed to uninstall ${pkg.name}",
-                    details = finalLog.lines().filter { it.isNotBlank() }.takeLast(6).joinToString("\n"),
-                    logOutput = finalLog
-                )
-            )
         }
     }.flowOn(Dispatchers.IO)
 
     /**
-     * Shared uninstall pipeline: registered Windows uninstaller, then WinGet,
-     * then the optional force-remove fallback, and finally app-data cleanup.
+     * Uninstall pipeline. Strategies run strictly one at a time; a strategy
+     * only counts as successful when the package is verifiably gone from the
+     * installed list afterwards, so an interactive wizard that is still open
+     * can never be reported as done while the next uninstall starts.
      */
     private suspend fun performUninstall(
         pkg: Package,
@@ -473,103 +637,185 @@ class PackageRepositoryImpl : IPackageRepository {
     ): Boolean {
         coroutineContext.ensureActive()
 
-        var success = false
         val isLocal = pkg.isLocal || pkg.id.startsWith("ARP\\", ignoreCase = true)
         val hasRegisteredUninstaller =
             !pkg.quietUninstallString.isNullOrBlank() || !pkg.uninstallString.isNullOrBlank()
         var nativeAttempted = false
 
-        suspend fun runRegisteredUninstaller(): Boolean {
+        suspend fun attemptNative(interactive: Boolean): Boolean {
             nativeAttempted = true
-            onLog("Running the registered Windows uninstaller...")
-            val native = NativeUninstaller.uninstall(pkg)
+            onLog(
+                if (interactive) {
+                    "Opening the registered uninstaller for ${pkg.name}..."
+                } else {
+                    "Running the registered Windows uninstaller..."
+                }
+            )
+            val native = NativeUninstaller.uninstall(pkg, interactive = interactive)
             native.log.lineSequence().filter { it.isNotBlank() }.forEach { onLog(it) }
             if (!native.attempted) {
                 onLog("No registered uninstaller could be used.")
+                return false
             }
-            return native.success
+            if (!native.success) {
+                onLog("The registered uninstaller did not finish cleanly (exit reported).")
+                return false
+            }
+            return isPackageRemoved(pkg)
         }
+
+        suspend fun attemptWinGet(silent: Boolean): Boolean {
+            val args = wingetUninstallArgs(pkg, silent)
+            onLog(if (silent) "Running WinGet uninstall..." else "Opening the interactive WinGet uninstaller...")
+            val result = WinGetExecutor.streamExecutionResult(*args.toTypedArray()) { line -> onLog(line) }
+            onLog("WinGet exit code: ${result.exitCode}")
+            return result.isSuccess && isPackageRemoved(pkg)
+        }
+
+        var removed = false
 
         // Prefer the vendor's own uninstall command for local/ARP entries.
         if (isLocal && hasRegisteredUninstaller) {
-            success = runRegisteredUninstaller()
+            removed = attemptNative(interactive = false)
         }
 
         // WinGet uninstall for WinGet/MSStore packages, or as a fallback.
-        if (!success) {
-            val args = if (pkg.id.startsWith("ARP\\")) {
-                val cleanName = cleanNameForQuery(pkg.name)
-                listOf("uninstall", "--name", cleanName, "--silent", "--accept-source-agreements", "--disable-interactivity")
-            } else {
-                listOf("uninstall", "--id", pkg.id, "--exact", "--silent", "--accept-source-agreements", "--disable-interactivity")
-            }
-
-            var wingetSuccess = false
-            try {
-                WinGetExecutor.streamExecution(*args.toTypedArray()).collect { line ->
-                    onLog(line)
-                    if (line.contains("Successfully uninstalled", ignoreCase = true)) {
-                        wingetSuccess = true
-                    }
-                }
-            } catch (e: Exception) {
-                onLog("WinGet uninstall error: ${e.message}")
-            }
-            success = wingetSuccess
+        if (!removed) {
+            removed = attemptWinGet(silent = true)
         }
 
-        // 2b. If WinGet failed but a registered vendor uninstaller exists, try it.
-        if (!success && !nativeAttempted && hasRegisteredUninstaller) {
-            success = runRegisteredUninstaller()
+        // If WinGet failed but a registered vendor uninstaller exists, try it unattended.
+        if (!removed && !nativeAttempted && hasRegisteredUninstaller) {
+            removed = attemptNative(interactive = false)
+        }
+
+        // Interactive stage: some uninstallers ignore silent switches and
+        // need the user to drive the wizard. Wait for the whole process tree,
+        // then verify before moving on.
+        if (!removed && hasRegisteredUninstaller) {
+            removed = attemptNative(interactive = true)
+        }
+        if (!removed) {
+            removed = attemptWinGet(silent = false)
         }
 
         // Explicitly consented force-remove fallback for stubborn local packages.
-        if (!success && options.forceRemoveOnFailure && isLocal) {
+        if (!removed && options.forceRemoveOnFailure && isLocal) {
             onLog("Force-removing the uninstall entry and install folder...")
             val forced = NativeUninstaller.forceRemove(pkg)
             forced.log.lineSequence().filter { it.isNotBlank() }.forEach { onLog(it) }
-            success = forced.success
+            removed = forced.success && isPackageRemoved(pkg)
         }
 
-        // Remove app data only after the package is actually gone.
-        if (success && options.removeAppData) {
-            onLog("Searching for leftover app data...")
-            val appData = try {
-                WindowsCleanupScanner.scanPackageAppData(pkg, onProgress = {})
-            } catch (e: Exception) {
-                onLog("App data scan failed: ${e.message}")
-                emptyList()
-            }
+        if (!removed) return false
 
-            if (appData.isEmpty()) {
-                onLog("No matching app data folders were found.")
+        // Remove app data only after the package is verifiably gone.
+        if (options.removeAppData) {
+            removePackageAppData(pkg, onLog)
+        }
+
+        return true
+    }
+
+    private suspend fun removePackageAppData(
+        pkg: Package,
+        onLog: suspend (String) -> Unit
+    ) {
+        onLog("Searching for leftover app data...")
+        val appData = try {
+            WindowsCleanupScanner.scanPackageAppData(pkg, onProgress = {})
+        } catch (e: Exception) {
+            onLog("App data scan failed: ${e.message}")
+            emptyList()
+        }
+
+        if (appData.isEmpty()) {
+            onLog("No matching app data folders were found.")
+            return
+        }
+
+        var removed = 0
+        var failed = 0
+        var reclaimedBytes = 0L
+        appData.forEach { item ->
+            coroutineContext.ensureActive()
+            onLog("Removing ${item.path}...")
+            val result = WindowsFileActions.moveToTrash(item.path)
+            if (result.isSuccess) {
+                removed++
+                reclaimedBytes += item.sizeBytes
             } else {
-                var removed = 0
-                var failed = 0
-                var reclaimedBytes = 0L
-
-                appData.forEach { item ->
-                    coroutineContext.ensureActive()
-                    onLog("Removing ${item.path}...")
-                    val result = WindowsFileActions.moveToTrash(item.path)
-                    if (result.isSuccess) {
-                        removed++
-                        reclaimedBytes += item.sizeBytes
-                    } else {
-                        failed++
-                        onLog("Could not remove ${item.name}: ${result.exceptionOrNull()?.message ?: "unknown error"}")
-                    }
-                }
-
-                val suffix = if (failed > 0) " ($failed could not be removed)" else ""
-                onLog(
-                    "Moved $removed app data folder(s) to the Recycle Bin " +
-                        "(${Formatting.bytes(reclaimedBytes)})$suffix."
-                )
+                failed++
+                onLog("Could not remove ${item.name}: ${result.exceptionOrNull()?.message ?: "unknown error"}")
             }
         }
 
-        return success
+        val suffix = if (failed > 0) " ($failed could not be removed)" else ""
+        onLog(
+            "Moved $removed app data folder(s) to the Recycle Bin " +
+                "(${Formatting.bytes(reclaimedBytes)})$suffix."
+        )
+    }
+
+    private fun wingetUninstallArgs(pkg: Package, silent: Boolean): List<String> {
+        val base = if (pkg.id.startsWith("ARP\\", ignoreCase = true)) {
+            listOf("uninstall", "--name", cleanNameForQuery(pkg.name))
+        } else {
+            listOf("uninstall", "--id", pkg.id, "--exact")
+        }
+        val flags = if (silent) {
+            listOf("--silent", "--disable-interactivity")
+        } else {
+            emptyList()
+        }
+        return base + flags + listOf("--accept-source-agreements")
+    }
+
+    /**
+     * Verifies that [pkg] no longer appears as installed: its ARP entry (if
+     * any) is gone and Winget no longer lists its package ID. This is the
+     * only evidence accepted for a successful uninstall — installer exit
+     * codes and output text alone are not trusted.
+     */
+    private suspend fun isPackageRemoved(pkg: Package): Boolean {
+        val arpId = pkg.id.takeIf { it.startsWith("ARP\\", ignoreCase = true) }
+        val targetId = pkg.targetUpgradeId.takeIf { !it.startsWith("ARP\\", ignoreCase = true) }
+        val arpScan = WindowsRegistryScanner.scanInstalledApps()
+
+        if (arpId != null && arpScan.any { it.id.equals(arpId, ignoreCase = true) }) {
+            return false
+        }
+
+        if (!targetId.isNullOrBlank()) {
+            val result = WinGetExecutor.execute(
+                "list", "--id", targetId, "--exact",
+                "--accept-source-agreements", "--disable-interactivity"
+            )
+            if (WinGetParser.parseListOutput(result.stdout).isNotEmpty()) {
+                return false
+            }
+        }
+
+        // Entries deduplicated by name can carry a WinGet ID while still
+        // being backed by an ARP record; match those by uninstaller identity.
+        val sameUninstaller = !pkg.uninstallString.isNullOrBlank() && arpScan.any { entry ->
+            entry.id.startsWith("ARP\\", ignoreCase = true) &&
+                entry.uninstallString.equals(pkg.uninstallString, ignoreCase = true)
+        }
+        if (sameUninstaller) return false
+
+        if (arpId == null && targetId.isNullOrBlank()) {
+            val normalized = PackageDeduplicator.normalizeName(pkg.name)
+            if (arpScan.any {
+                    PackageDeduplicator.normalizeName(it.name) == normalized &&
+                        it.version.equals(pkg.version, ignoreCase = true)
+                }
+            ) {
+                return false
+            }
+        }
+
+        return true
     }
 
     override suspend fun uninstallMultiplePackages(
@@ -581,12 +827,17 @@ class PackageRepositoryImpl : IPackageRepository {
             return@flow
         }
 
+        // Batch uninstalls are strictly sequential: each package (including
+        // any interactive vendor wizard it opens) must finish and be
+        // verified removed before the next one starts.
+        operationMutex.withLock {
         val total = packages.size
         var succeeded = 0
         var failed = 0
         val combinedLogs = StringBuilder()
 
         packages.forEachIndexed { index, pkg ->
+            coroutineContext.ensureActive()
             val progress = (index.toFloat()) / total.toFloat()
             emit(
                 OperationResult.Loading(
@@ -601,6 +852,16 @@ class PackageRepositoryImpl : IPackageRepository {
 
             val pkgSuccess = performUninstall(pkg, options) { line ->
                 combinedLogs.appendLine("[${pkg.name}] $line")
+                emit(
+                    OperationResult.Loading(
+                        title = "Uninstalling Packages (${index + 1}/$total)",
+                        message = line.take(120),
+                        currentProgress = progress,
+                        step = index + 1,
+                        totalSteps = total,
+                        logOutput = combinedLogs.toString()
+                    )
+                )
             }
             if (pkgSuccess) {
                 succeeded++
@@ -627,6 +888,7 @@ class PackageRepositoryImpl : IPackageRepository {
                     logOutput = combinedLogs.toString()
                 )
             )
+        }
         }
     }.flowOn(Dispatchers.IO)
 
@@ -659,4 +921,52 @@ class PackageRepositoryImpl : IPackageRepository {
             .trim()
             .ifBlank { name.trim() }
     }
+}
+
+/**
+ * Decides whether an upgrade attempt actually landed, from the installed
+ * version observed *after* the installer finished. This is the only
+ * evidence accepted for success: installer exit codes and output text are
+ * not trusted, because vendor installers routinely exit 0 without
+ * upgrading (the AMD Cloud Edition installer paired by name with the
+ * desktop "AMD Software" ARP entry is the canonical example).
+ */
+internal fun isUpgradeVerified(
+    installedVersion: String?,
+    expectedVersion: String?,
+    previousVersion: String
+): Boolean {
+    val installed = installedVersion?.trim().orEmpty()
+    if (installed.isBlank() || installed.equals("Unknown", ignoreCase = true)) return false
+
+    if (!expectedVersion.isNullOrBlank()) {
+        return VersionComparator.compare(installed, expectedVersion) >= 0
+    }
+
+    val previous = previousVersion.trim()
+    if (previous.isBlank() || previous.equals("Unknown", ignoreCase = true)) return true
+    return VersionComparator.isNewer(previous, installed)
+}
+
+/**
+ * Whether a catalog candidate may be treated as the same product as a
+ * local installation. Name token sets must be equal (after dropping
+ * versions, architectures and filler words), so extra product-defining
+ * tokens such as "Cloud Edition" or "for Workstations" reject the match
+ * instead of silently upgrading to a different variant. When both names
+ * carry a version family (Python 3.11 vs Python 3.13), the families must
+ * also agree so side-by-side runtimes are not confused.
+ */
+internal fun isConfidentNameMatch(localName: String, candidateName: String): Boolean {
+    val localTokens = PackageIconResolver.tokenize(localName)
+    val candidateTokens = PackageIconResolver.tokenize(candidateName)
+    if (localTokens.isEmpty() || candidateTokens.isEmpty()) return false
+    if (localTokens != candidateTokens) return false
+
+    val localFamily = Regex("\\d+\\.\\d+").find(localName)?.value
+    val candidateFamily = Regex("\\d+\\.\\d+").find(candidateName)?.value
+    if (localFamily != null && candidateFamily != null && localFamily != candidateFamily) {
+        return false
+    }
+    return true
 }

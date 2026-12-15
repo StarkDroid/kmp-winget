@@ -9,10 +9,6 @@ class UpgradePackageUseCase(
     private val packageRepository: IPackageRepository
 ) {
     suspend fun execute(pkg: Package): Flow<OperationResult> {
-        return packageRepository.upgradePackage(pkg.id, pkg.name, pkg.matchedWingetId)
-    }
-
-    suspend fun execute(packageId: String, packageName: String, matchedWingetId: String? = null): Flow<OperationResult> {
-        return packageRepository.upgradePackage(packageId, packageName, matchedWingetId)
+        return packageRepository.upgradePackage(pkg)
     }
 }
