@@ -40,6 +40,8 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │   │   ├── WindowsUpdateDriverScanner.kt # Windows Update Agent driver search
 │   │   ├── WindowsCleanupScanner.kt   # In-process fallback scanner when the helper is unavailable
 │   │   ├── WindowsRegistryCleaner.kt  # Targeted broken-reference registry scan with .reg backups
+│   │   ├── WindowsDriverLeftoverScanner.kt # Driver Store, device and driver-service leftover scan
+│   │   ├── WindowsDriverCleaner.kt    # Complete driver removal via pnputil with registry backups
 │   │   ├── PackageIconResolver.kt     # Local icon resolution (ARP, shortcuts, WinGet/Scoop dirs)
 │   │   └── WindowsHardwareMonitor.kt  # Live CPU/RAM/network telemetry via Win32 + JNA
 │   └── repository/
@@ -182,6 +184,7 @@ scripts/
 - **Helper Boundary**: Prefer the Rust helper for WUA and drive-wide cleanup work. It streams NDJSON events, is killed when the coroutine is cancelled, and must never require PowerShell. `WindowsCleanupScanner` is only a fallback for development builds without the helper binary.
 - **Mode Isolation**: `CleanupMode.LEFTOVER_APPDATA` scans app-data roots against installed app/driver tokens; `CleanupMode.EMPTY_FOLDERS` walks only the selected drive and never descends into protected system trees.
 - **Registry Cleaning**: `CleanupMode.REGISTRY_CLEANING` uses `WindowsRegistryCleaner` (JNA) against targeted roots only (Uninstall, Run, SharedDLLs, MuiCache, App Paths) — never a full-hive walk. Flag only references whose executable/folder is verifiably missing; blank `InstallLocation` on MSI entries is not evidence. Every removal exports a `.reg` backup under `%LOCALAPPDATA%\KMPWinGet\registry-backups` via `reg.exe export` before deleting, and nothing is changed when the backup fails. Machine-wide entries may need administrator rights; report those failures per item instead of retrying silently.
+- **Leftover Drivers**: `CleanupMode.LEFTOVER_DRIVERS` lists only Driver Store packages whose provider matches no installed app, skipping Microsoft/inbox drivers (including `Microsoft Windows`-signed inbox packages) and packages bound to live, non virtual hardware. Safety is `IN_USE` for active root-enumerated (virtual) devices such as orphaned audio cables, `RECENTLY_USED` for disconnected devices or unbound packages newer than 90 days, and `SAFE` only for old unbound packages. Packages sharing one FileRepository folder are merged into a single item carrying every `oemNN.inf`. Removal goes through `pnputil /remove-device` for bound instances, then `pnputil /delete-driver <oem>.inf /uninstall` (never file APIs on `DriverStore`); residual driver service keys are backed up to `.reg` before deletion, stale services pointing at missing `.sys` files are listed separately, and missing administrator rights are reported per item.
 
 ### 7. Packaging & Native Helper Rules
 - **No PowerShell**: Windows-specific work must use direct native APIs, native executables, JNA, or the Rust helper. Do not reintroduce `powershell.exe` for WUA or filesystem operations.
