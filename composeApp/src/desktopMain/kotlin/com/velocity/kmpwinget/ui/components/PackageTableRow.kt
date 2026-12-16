@@ -58,7 +58,7 @@ fun PackageTableRow(
     }
 
     val initial = pkg.name.firstOrNull()?.uppercaseChar()?.toString() ?: "P"
-    val avatarGradient = getAvatarGradient()
+    val avatarGradient = remember { getAvatarGradient() }
 
     val rowBg = when {
         isSelected -> if (isDarkMode) AppColors.rowSelectedDark else AppColors.rowSelectedLight
@@ -106,9 +106,10 @@ fun PackageTableRow(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (appIcon != null) {
+                val icon = appIcon
+                if (icon != null) {
                     Image(
-                        bitmap = appIcon!!,
+                        bitmap = icon,
                         contentDescription = pkg.name,
                         modifier = Modifier.size(32.dp)
                     )
