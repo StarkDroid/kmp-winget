@@ -24,8 +24,11 @@ object WinGetExecutor {
             val process = ProcessBuilder("winget", "--version")
                 .redirectErrorStream(true)
                 .start()
+            if (!process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                return "winget"
+            }
             val output = process.inputStream.bufferedReader().use { it.readText() }
-            process.waitFor()
             if (process.exitValue() == 0 && output.trim().isNotEmpty()) {
                 return "winget"
             }
@@ -42,10 +45,13 @@ object WinGetExecutor {
         return "winget"
     }
 
-    suspend fun execute(vararg args: String): CommandExecutionResult = withContext(Dispatchers.IO) {
+    suspend fun execute(
+        vararg args: String,
+        timeoutMs: Long = 10 * 60 * 1000L
+    ): CommandExecutionResult = withContext(Dispatchers.IO) {
         val result = ProcessRunner.runCapture(
             command = listOf(wingetExecutable) + args,
-            timeoutMs = 10 * 60 * 1000L,
+            timeoutMs = timeoutMs,
             waitForProcessTree = false
         )
         val exitCode = result.exitCode ?: -1

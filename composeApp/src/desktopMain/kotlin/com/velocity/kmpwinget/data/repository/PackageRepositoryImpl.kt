@@ -12,20 +12,24 @@ import com.velocity.kmpwinget.data.datasource.WindowsRegistryCleaner
 import com.velocity.kmpwinget.data.datasource.WindowsRegistryScanner
 import com.velocity.kmpwinget.domain.model.OperationResult
 import com.velocity.kmpwinget.domain.model.Package
+import com.velocity.kmpwinget.domain.model.PackageSource
+import com.velocity.kmpwinget.domain.model.PackageUpdatePlan
+import com.velocity.kmpwinget.domain.model.PackageUpdateSource
 import com.velocity.kmpwinget.domain.model.UninstallOptions
 import com.velocity.kmpwinget.domain.service.PackageDeduplicator
 import com.velocity.kmpwinget.domain.service.PackageUpdatePlanner
-import com.velocity.kmpwinget.domain.service.PackageUpdateSource
-import com.velocity.kmpwinget.domain.model.PackageDetails
 import com.velocity.kmpwinget.domain.service.VersionComparator
+import com.velocity.kmpwinget.domain.model.PackageDetails
 import com.velocity.kmpwinget.domain.repository.IPackageRepository
 import com.velocity.kmpwinget.platform.WindowsFileActions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
@@ -48,6 +52,7 @@ class PackageRepositoryImpl : IPackageRepository {
     private var cachedUpgrades: List<Package> = emptyList()
 
     private val operationMutex = Mutex()
+    private val catalogLookupMutex = Mutex()
 
     private data class CachedLocalResolution(
         val availableVersion: String?,
@@ -57,6 +62,8 @@ class PackageRepositoryImpl : IPackageRepository {
     )
 
     private val localResolutionCache = ConcurrentHashMap<String, CachedLocalResolution>()
+    private val catalogTitleCache = ConcurrentHashMap<String, String>()
+    private val catalogTitleFailures = ConcurrentHashMap.newKeySet<String>()
     private val localResolutionTtlMs = 5 * 60 * 1000L
     private val persistedResolutionTtlMs = 12 * 60 * 60 * 1000L
 
@@ -168,8 +175,9 @@ class PackageRepositoryImpl : IPackageRepository {
                 cachedPackages.filter { it.isLocal }
             }
             val enriched = PackageIconResolver.enrich(deduplicated, arpSource)
-            cachedPackages = enriched
-            emit(enriched)
+            val prepared = prepareUpdatePlans(enriched)
+            cachedPackages = prepared
+            emit(prepared)
         } else if (cachedPackages.isNotEmpty()) {
             emit(cachedPackages)
         }
@@ -193,9 +201,10 @@ class PackageRepositoryImpl : IPackageRepository {
         val result = WinGetExecutor.execute("list", "--upgrade-available", "--accept-source-agreements", "--disable-interactivity")
         val upgrades = WinGetParser.parseListOutput(result.stdout).filter { it.hasUpdate }
         val deduplicated = PackageDeduplicator.deduplicate(upgrades)
+        val prepared = prepareUpdatePlans(deduplicated)
 
-        cachedUpgrades = deduplicated
-        emit(deduplicated)
+        cachedUpgrades = prepared
+        emit(prepared)
     }.flowOn(Dispatchers.IO)
 
     override suspend fun resolveUpdatesForLocalPackages(
@@ -288,6 +297,8 @@ class PackageRepositoryImpl : IPackageRepository {
                             } else {
                                 pkg
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (_: Throwable) {
                             pkg
                         }
@@ -309,12 +320,106 @@ class PackageRepositoryImpl : IPackageRepository {
         }
 
         persistLocalCache()
-        PackageDeduplicator.deduplicate(packages.map { resolvedMap[it.id] ?: it })
+        val resolved = PackageDeduplicator.deduplicate(packages.map { resolvedMap[it.id] ?: it })
+        prepareUpdatePlans(resolved)
     }
 
-    override suspend fun upgradePackage(pkg: Package): Flow<OperationResult> = flow {
+    private suspend fun prepareUpdatePlans(packages: List<Package>): List<Package> {
+        if (packages.isEmpty()) return emptyList()
+        return packages.chunked(6).flatMap { chunk ->
+            coroutineScope {
+                chunk.map { pkg -> async { prepareUpdatePlan(pkg) } }.awaitAll()
+            }
+        }
+    }
+
+    private suspend fun prepareUpdatePlan(pkg: Package): Package {
+        return try {
+            val hasWingetIdentity = !pkg.isLocal && !pkg.id.startsWith("ARP\\", ignoreCase = true)
+            val catalogName = if (pkg.hasUpdate && (hasWingetIdentity || pkg.source == PackageSource.MSSTORE)) {
+                catalogTitleFor(pkg)
+            } else {
+                null
+            }
+            val mismatched = !catalogName.isNullOrBlank() &&
+                !PackageUpdatePlanner.isConfidentNameMatch(pkg.name, catalogName)
+            val needsVendor = pkg.isLocal ||
+                pkg.id.startsWith("ARP\\", ignoreCase = true) ||
+                mismatched
+            val vendorExecutable = if (needsVendor) vendorExecutableFor(pkg) else null
+            val scoopManaged = PackageUpdatePlanner.isScoopManaged(pkg)
+            val scoopAppName = if (scoopManaged) scoopAppDirFor(pkg)?.name else null
+            val scoopScript = if (scoopManaged) scoopScriptPath() else null
+            pkg.copy(
+                updatePlan = PackageUpdatePlanner.plan(
+                    pkg = pkg,
+                    catalogName = catalogName,
+                    vendorExecutable = vendorExecutable,
+                    scoopAppName = scoopAppName,
+                    scoopScript = scoopScript
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            prepareFallbackPlan(pkg)
+        }
+    }
+
+    private suspend fun catalogTitleFor(pkg: Package): String? {
+        catalogTitleCache[pkg.id]?.let { return it }
+        if (catalogTitleFailures.contains(pkg.id)) return null
+        return catalogLookupMutex.withLock {
+            catalogTitleCache[pkg.id]?.let { return@withLock it }
+            if (catalogTitleFailures.contains(pkg.id)) return@withLock null
+            val sourceArgs = if (pkg.source == PackageSource.MSSTORE) {
+                listOf("--source", "msstore")
+            } else {
+                listOf("--source", "winget")
+            }
+            val args = listOf("show", "--id", pkg.id, "--exact") +
+                sourceArgs +
+                listOf("--accept-source-agreements", "--disable-interactivity")
+            var title: String? = null
+            for (attempt in 0 until 2) {
+                val result = try {
+                    WinGetExecutor.execute(*args.toTypedArray(), timeoutMs = 15_000L)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
+                }
+                if (result != null && result.isSuccess && result.stdout.isNotBlank()) {
+                    title = WinGetParser.parseShowOutput(result.stdout)
+                        ?.name
+                        ?.takeIf { it.isNotBlank() }
+                    if (title != null) break
+                }
+            }
+            if (title == null) {
+                catalogTitleFailures += pkg.id
+            } else {
+                title.let { catalogTitleCache[pkg.id] = it }
+            }
+            title
+        }
+    }
+
+    private fun prepareFallbackPlan(pkg: Package): Package {
+        val scoopManaged = PackageUpdatePlanner.isScoopManaged(pkg)
+        return pkg.copy(
+            updatePlan = PackageUpdatePlanner.plan(
+                pkg = pkg,
+                vendorExecutable = vendorExecutableFor(pkg),
+                scoopAppName = if (scoopManaged) scoopAppDirFor(pkg)?.name else null,
+                scoopScript = if (scoopManaged) scoopScriptPath() else null
+            )
+        )
+    }
+
+    override fun upgradePackage(pkg: Package): Flow<OperationResult> = channelFlow {
         operationMutex.withLock {
-            emit(
+            send(
                 OperationResult.Loading(
                     title = "Updating ${pkg.name}",
                     message = "Connecting to repository...",
@@ -322,16 +427,12 @@ class PackageRepositoryImpl : IPackageRepository {
                 )
             )
 
-            val plan = PackageUpdatePlanner.plan(pkg)
-            val targetId = pkg.matchedWingetId
-                ?: pkg.id.takeUnless { it.startsWith("ARP\\", ignoreCase = true) }
+            val plan = pkg.updatePlan ?: checkNotNull(prepareFallbackPlan(pkg).updatePlan)
             val logOutput = StringBuilder()
-            var verifiedVersion: String? = null
-            var usedSource: PackageUpdateSource? = null
 
             suspend fun onLine(line: String) {
                 logOutput.appendLine(line)
-                emit(
+                send(
                     OperationResult.Loading(
                         title = "Updating ${pkg.name}",
                         message = line.take(100),
@@ -341,58 +442,69 @@ class PackageRepositoryImpl : IPackageRepository {
                 )
             }
 
-            for (source in plan.sources) {
+            logOutput.appendLine("--- Method: ${plan.source} (${plan.reason}) ---")
+            onLine("Trying ${plan.description} source...")
+
+            var verifiedVersion: String? = null
+            var failureDetail: String? = null
+
+            try {
                 coroutineContext.ensureActive()
-                logOutput.appendLine("--- Source: $source (${plan.reason}) ---")
-                onLine("Trying ${source.name.lowercase().replace('_', ' ')} source...")
-
-                val result = when (source) {
+                val result = when (plan.source) {
                     PackageUpdateSource.WINGET_SILENT ->
-                        attemptWingetUpdate(pkg, targetId, silent = true, onLine = ::onLine)
+                        attemptWingetUpdate(pkg, plan, silent = true, onLine = ::onLine)
                     PackageUpdateSource.WINGET_INTERACTIVE ->
-                        attemptWingetUpdate(pkg, targetId, silent = false, onLine = ::onLine)
+                        attemptWingetUpdate(pkg, plan, silent = false, onLine = ::onLine)
                     PackageUpdateSource.VENDOR_INTERACTIVE ->
-                        runVendorInstallerInteractively(pkg, ::onLine)
+                        runVendorInstaller(plan, ::onLine)
                     PackageUpdateSource.SCOOP ->
-                        runScoopUpdate(pkg, ::onLine)
-                } ?: continue
-
-                if (result.timedOut) {
-                    logOutput.appendLine("${pkg.name} installer timed out; stopping that attempt.")
-                    continue
+                        runScoopUpdate(plan, ::onLine)
                 }
-
-                val installed = installedVersionOf(pkg, targetId)
-                if (isUpgradeVerified(installed, pkg.availableVersion, pkg.version)) {
-                    verifiedVersion = installed
-                    usedSource = source
-                    break
+                when {
+                    result == null -> {
+                        failureDetail = "The prepared ${plan.description} method could not be started."
+                    }
+                    result.timedOut -> {
+                        logOutput.appendLine("${pkg.name} installer timed out; stopping the operation.")
+                        failureDetail = "The ${plan.description} update timed out."
+                    }
+                    else -> {
+                        val installed = installedVersionOf(pkg, plan)
+                        if (isUpgradeVerified(installed, pkg.availableVersion, pkg.version)) {
+                            verifiedVersion = installed
+                        } else {
+                            logOutput.appendLine(
+                                "Installer finished (exit ${result.exitCode}) but ${pkg.name} is still on " +
+                                    "version ${installed ?: pkg.version}."
+                            )
+                            failureDetail = "Still on version ${installed ?: pkg.version} after the " +
+                                "${plan.description} method."
+                        }
+                    }
                 }
-
-                logOutput.appendLine(
-                    "Installer finished (exit ${result.exitCode}) but ${pkg.name} is still on " +
-                        "version ${installed ?: pkg.version}."
-                )
-                onLine("Finished, but the version did not change. Trying the next source...")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logOutput.appendLine("Update failed: ${e.message ?: e::class.simpleName}")
+                failureDetail = e.message ?: "The update could not be started."
             }
 
             if (verifiedVersion != null) {
                 cachedPackages = emptyList()
                 cachedUpgrades = emptyList()
-                emit(
+                send(
                     OperationResult.Success(
                         message = "Successfully updated ${pkg.name} to $verifiedVersion",
-                        details = "Verified against the installed package list (source: $usedSource).",
+                        details = "Verified against the installed package list (method: ${plan.description}).",
                         logOutput = logOutput.toString()
                     )
                 )
             } else {
-                emit(
+                send(
                     OperationResult.Error(
                         message = "Update could not be verified for ${pkg.name}",
-                        details = "Still on version ${verifiedVersion ?: pkg.version} after trying " +
-                            "${plan.sources.joinToString()} (${plan.reason}). The package may require " +
-                            "a manual update from the vendor.",
+                        details = "${failureDetail ?: "The installed version did not change."} " +
+                            "Prepared method: ${plan.description} (${plan.reason}).",
                         logOutput = logOutput.toString()
                     )
                 )
@@ -402,47 +514,41 @@ class PackageRepositoryImpl : IPackageRepository {
 
     private suspend fun attemptWingetUpdate(
         pkg: Package,
-        targetId: String?,
+        plan: PackageUpdatePlan,
         silent: Boolean,
         onLine: suspend (String) -> Unit
     ): ProcessRunResult {
-        val args = wingetUpgradeArgs("upgrade", pkg, targetId, silent)
-        var result = WinGetExecutor.streamExecutionResult(*args.toTypedArray(), onLine = onLine)
-
-        if (!targetId.isNullOrBlank() && isNoInstalledPackage(result.output)) {
-            onLine("Running the in-place package installer...")
-            result = WinGetExecutor.streamExecutionResult(
-                *wingetUpgradeArgs("install", pkg, targetId, silent).toTypedArray(),
-                onLine = onLine
-            )
-        }
-        return result
+        val args = wingetUpdateArgs(pkg, plan, silent)
+        return WinGetExecutor.streamExecutionResult(*args.toTypedArray(), onLine = onLine)
     }
 
-    private fun wingetUpgradeArgs(verb: String, pkg: Package, targetId: String?, silent: Boolean): List<String> {
-        val base = if (!targetId.isNullOrBlank()) {
+    private fun wingetUpdateArgs(pkg: Package, plan: PackageUpdatePlan, silent: Boolean): List<String> {
+        val targetId = plan.targetId?.takeIf { it.isNotBlank() }
+        val verb = plan.wingetVerb?.takeIf { it.isNotBlank() } ?: "upgrade"
+        val base = if (targetId != null) {
             listOf(verb, "--id", targetId, "--exact")
         } else {
             listOf(verb, "--name", cleanNameForQuery(pkg.name))
+        }
+        val source = if (pkg.source == PackageSource.MSSTORE) {
+            listOf("--source", "msstore")
+        } else {
+            listOf("--source", "winget")
         }
         val flags = if (silent) {
             listOf("--silent", "--disable-interactivity")
         } else {
             emptyList()
         }
-        return base + flags + listOf("--accept-package-agreements", "--accept-source-agreements")
+        return base + source + flags + listOf("--accept-package-agreements", "--accept-source-agreements")
     }
 
-    private fun isNoInstalledPackage(output: String): Boolean =
-        output.contains("No installed package found", ignoreCase = true) ||
-            output.contains("No package found matching", ignoreCase = true)
-
-    private suspend fun runVendorInstallerInteractively(
-        pkg: Package,
+    private suspend fun runVendorInstaller(
+        plan: PackageUpdatePlan,
         onLine: suspend (String) -> Unit
     ): ProcessRunResult? {
-        val executable = vendorExecutableFor(pkg) ?: run {
-            onLine("No vendor installer executable was found on disk.")
+        val executable = plan.executablePath?.takeIf { it.isNotBlank() } ?: run {
+            onLine("No vendor installer executable is available for this update.")
             return null
         }
         onLine("Opening the vendor installer: $executable")
@@ -459,6 +565,7 @@ class PackageRepositoryImpl : IPackageRepository {
         val uninstallExe = WindowsRegistryCleaner.extractExecutablePath(uninstallCommand)
         if (uninstallExe != null &&
             !uninstallExe.endsWith("msiexec.exe", ignoreCase = true) &&
+            !isUninstallerExecutable(uninstallExe) &&
             File(uninstallExe).exists()
         ) {
             return uninstallExe
@@ -467,10 +574,12 @@ class PackageRepositoryImpl : IPackageRepository {
         val installLocation = pkg.installLocation?.trim()?.trim('"')
         if (!installLocation.isNullOrBlank()) {
             val dir = File(expandEnvVariables(installLocation))
-            PackageIconResolver.findExeInInstallDir(dir, PackageIconResolver.tokensOf(pkg))?.let { return it }
+            val matchedExe = PackageIconResolver.findExeInInstallDir(dir, PackageIconResolver.tokensOf(pkg))
+            if (matchedExe != null && !isUninstallerExecutable(matchedExe)) return matchedExe
             val setupLike = dir.listFiles()
                 ?.filter { it.isFile && it.extension.equals("exe", ignoreCase = true) }
                 ?.firstOrNull { file ->
+                    if (isUninstallerExecutable(file.name)) return@firstOrNull false
                     val name = file.name.lowercase()
                     name.contains("setup") || name.contains("install") || name.contains("update")
                 }
@@ -479,32 +588,45 @@ class PackageRepositoryImpl : IPackageRepository {
         return null
     }
 
+    private fun isUninstallerExecutable(path: String): Boolean {
+        val name = File(path).nameWithoutExtension.lowercase()
+        return name.startsWith("unins") ||
+            name.contains("uninstall") ||
+            name.contains("uninst") ||
+            name.contains("unwise") ||
+            name.contains("cleanup")
+    }
+
     private suspend fun runScoopUpdate(
-        pkg: Package,
+        plan: PackageUpdatePlan,
         onLine: suspend (String) -> Unit
     ): ProcessRunResult? {
-        val appDir = scoopAppDirFor(pkg) ?: run {
-            onLine("No matching Scoop app directory was found.")
+        val appName = plan.scoopAppName?.takeIf { it.isNotBlank() } ?: run {
+            onLine("No matching Scoop app directory was prepared.")
             return null
         }
-        val scoopScript = File(
-            System.getProperty("user.home"),
-            "scoop/apps/scoop/current/bin/scoop.ps1"
-        )
-        if (!scoopScript.isFile) {
+        val scoopScript = plan.executablePath?.takeIf { it.isNotBlank() } ?: run {
             onLine("Scoop itself was not found, so the Scoop update was skipped.")
             return null
         }
-        onLine("Updating ${appDir.name} via Scoop...")
+        onLine("Updating $appName via Scoop...")
         return ProcessRunner.runStreaming(
             command = listOf(
                 "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
-                "-File", scoopScript.absolutePath, "update", appDir.name
+                "-File", scoopScript, "update", appName
             ),
             timeoutMs = ProcessRunner.INSTALL_TIMEOUT_MS,
             waitForProcessTree = true,
             onLine = onLine
         )
+    }
+
+    private fun scoopScriptPath(): String? {
+        val script = File(
+            System.getProperty("user.home"),
+            "scoop/apps/scoop/current/bin/scoop.ps1"
+        )
+        return script.takeIf { it.isFile }?.absolutePath
     }
 
     private fun scoopAppDirFor(pkg: Package): File? {
@@ -518,8 +640,9 @@ class PackageRepositoryImpl : IPackageRepository {
         }
     }
 
-    private fun scoopManifestVersion(pkg: Package): String? {
-        val manifest = File(scoopAppDirFor(pkg) ?: return null, "current/manifest.json")
+    private fun scoopManifestVersion(appName: String): String? {
+        val appsDir = File(System.getProperty("user.home"), "scoop/apps")
+        val manifest = File(File(appsDir, appName), "current/manifest.json")
         if (!manifest.isFile) return null
         return Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
             .find(manifest.readText())
@@ -527,13 +650,26 @@ class PackageRepositoryImpl : IPackageRepository {
             ?.get(1)
     }
 
-    private suspend fun installedVersionOf(pkg: Package, targetId: String?): String? {
-        scoopManifestVersion(pkg)?.let { return it }
+    private suspend fun installedVersionOf(pkg: Package, plan: PackageUpdatePlan): String? {
+        if (plan.source == PackageUpdateSource.SCOOP) {
+            val appName = plan.scoopAppName?.takeIf { it.isNotBlank() }
+                ?: scoopAppDirFor(pkg)?.name
+                ?: return null
+            return scoopManifestVersion(appName)
+        }
 
+        if (plan.source == PackageUpdateSource.VENDOR_INTERACTIVE) {
+            registryInstalledVersionOf(pkg)?.let { return it }
+        }
+
+        val targetId = plan.targetId
+            ?: pkg.matchedWingetId
+            ?: pkg.id.takeUnless { it.startsWith("ARP\\", ignoreCase = true) }
         if (!targetId.isNullOrBlank()) {
             val result = WinGetExecutor.execute(
                 "list", "--id", targetId, "--exact",
-                "--accept-source-agreements", "--disable-interactivity"
+                "--accept-source-agreements", "--disable-interactivity",
+                timeoutMs = 60_000L
             )
             WinGetParser.parseListOutput(result.stdout)
                 .firstOrNull()
@@ -542,6 +678,10 @@ class PackageRepositoryImpl : IPackageRepository {
                 ?.let { return it }
         }
 
+        return registryInstalledVersionOf(pkg)
+    }
+
+    private suspend fun registryInstalledVersionOf(pkg: Package): String? {
         val arpScan = WindowsRegistryScanner.scanInstalledApps()
         val byId = arpScan.firstOrNull { it.id.equals(pkg.id, ignoreCase = true) }
         if (byId != null) return byId.version.takeIf { it.isNotBlank() }
@@ -557,12 +697,12 @@ class PackageRepositoryImpl : IPackageRepository {
             System.getenv(name) ?: System.getenv(name.uppercase()) ?: match.value
         }
 
-    override suspend fun uninstallPackage(
+    override fun uninstallPackage(
         pkg: Package,
         options: UninstallOptions
-    ): Flow<OperationResult> = flow {
+    ): Flow<OperationResult> = channelFlow {
         operationMutex.withLock {
-            emit(
+            send(
                 OperationResult.Loading(
                     title = "Uninstalling ${pkg.name}",
                     message = "Preparing the uninstaller...",
@@ -571,30 +711,37 @@ class PackageRepositoryImpl : IPackageRepository {
             )
 
             val logOutput = StringBuilder()
-            val isSuccess = performUninstall(pkg, options) { line ->
-                logOutput.appendLine(line)
-                emit(
-                    OperationResult.Loading(
-                        title = "Uninstalling ${pkg.name}",
-                        message = line.take(120),
-                        currentProgress = 0.6f,
-                        logOutput = logOutput.toString()
+            val isSuccess = try {
+                performUninstall(pkg, options) { line ->
+                    logOutput.appendLine(line)
+                    send(
+                        OperationResult.Loading(
+                            title = "Uninstalling ${pkg.name}",
+                            message = line.take(120),
+                            currentProgress = 0.6f,
+                            logOutput = logOutput.toString()
+                        )
                     )
-                )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logOutput.appendLine("Uninstall failed: ${e.message ?: e::class.simpleName}")
+                false
             }
 
             val finalLog = logOutput.toString()
             if (isSuccess) {
                 cachedPackages = emptyList()
                 cachedUpgrades = emptyList()
-                emit(
+                send(
                     OperationResult.Success(
                         message = "Successfully uninstalled ${pkg.name}",
                         logOutput = finalLog
                     )
                 )
             } else {
-                emit(
+                send(
                     OperationResult.Error(
                         message = "Failed to uninstall ${pkg.name}",
                         details = finalLog.lines().filter { it.isNotBlank() }.takeLast(6).joinToString("\n"),
@@ -777,74 +924,81 @@ class PackageRepositoryImpl : IPackageRepository {
         return true
     }
 
-    override suspend fun uninstallMultiplePackages(
+    override fun uninstallMultiplePackages(
         packages: List<Package>,
         options: UninstallOptions
-    ): Flow<OperationResult> = flow {
+    ): Flow<OperationResult> = channelFlow {
         if (packages.isEmpty()) {
-            emit(OperationResult.Idle)
-            return@flow
+            send(OperationResult.Idle)
+            return@channelFlow
         }
 
         operationMutex.withLock {
-        val total = packages.size
-        var succeeded = 0
-        var failed = 0
-        val combinedLogs = StringBuilder()
+            val total = packages.size
+            var succeeded = 0
+            var failed = 0
+            val combinedLogs = StringBuilder()
 
-        packages.forEachIndexed { index, pkg ->
-            coroutineContext.ensureActive()
-            val progress = (index.toFloat()) / total.toFloat()
-            emit(
-                OperationResult.Loading(
-                    title = "Uninstalling Packages (${index + 1}/$total)",
-                    message = "Removing ${pkg.name}...",
-                    currentProgress = progress,
-                    step = index + 1,
-                    totalSteps = total,
-                    logOutput = combinedLogs.toString()
-                )
-            )
-
-            val pkgSuccess = performUninstall(pkg, options) { line ->
-                combinedLogs.appendLine("[${pkg.name}] $line")
-                emit(
+            packages.forEachIndexed { index, pkg ->
+                coroutineContext.ensureActive()
+                val progress = (index.toFloat()) / total.toFloat()
+                send(
                     OperationResult.Loading(
                         title = "Uninstalling Packages (${index + 1}/$total)",
-                        message = line.take(120),
+                        message = "Removing ${pkg.name}...",
                         currentProgress = progress,
                         step = index + 1,
                         totalSteps = total,
                         logOutput = combinedLogs.toString()
                     )
                 )
+
+                val pkgSuccess = try {
+                    performUninstall(pkg, options) { line ->
+                        combinedLogs.appendLine("[${pkg.name}] $line")
+                        send(
+                            OperationResult.Loading(
+                                title = "Uninstalling Packages (${index + 1}/$total)",
+                                message = line.take(120),
+                                currentProgress = progress,
+                                step = index + 1,
+                                totalSteps = total,
+                                logOutput = combinedLogs.toString()
+                            )
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    combinedLogs.appendLine("[${pkg.name}] Uninstall failed: ${e.message ?: e::class.simpleName}")
+                    false
+                }
+                if (pkgSuccess) {
+                    succeeded++
+                } else {
+                    failed++
+                }
             }
-            if (pkgSuccess) {
-                succeeded++
+
+            cachedPackages = emptyList()
+            cachedUpgrades = emptyList()
+
+            if (failed == 0) {
+                send(
+                    OperationResult.Success(
+                        message = "All $succeeded packages uninstalled successfully!",
+                        logOutput = combinedLogs.toString()
+                    )
+                )
             } else {
-                failed++
+                send(
+                    OperationResult.Success(
+                        message = "Uninstalled $succeeded packages ($failed failed)",
+                        details = "Check logs for any packages requiring manual removal.",
+                        logOutput = combinedLogs.toString()
+                    )
+                )
             }
-        }
-
-        cachedPackages = emptyList()
-        cachedUpgrades = emptyList()
-
-        if (failed == 0) {
-            emit(
-                OperationResult.Success(
-                    message = "All $succeeded packages uninstalled successfully!",
-                    logOutput = combinedLogs.toString()
-                )
-            )
-        } else {
-            emit(
-                OperationResult.Success(
-                    message = "Uninstalled $succeeded packages ($failed failed)",
-                    details = "Check logs for any packages requiring manual removal.",
-                    logOutput = combinedLogs.toString()
-                )
-            )
-        }
         }
     }.flowOn(Dispatchers.IO)
 
@@ -863,6 +1017,8 @@ class PackageRepositoryImpl : IPackageRepository {
             }
 
             WinGetParser.parseFullPackageDetails(result.stdout, pkg)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Throwable) {
             WinGetParser.parseFullPackageDetails("", pkg)
         }
@@ -896,16 +1052,5 @@ internal fun isUpgradeVerified(
     return VersionComparator.isNewer(previous, installed)
 }
 
-internal fun isConfidentNameMatch(localName: String, candidateName: String): Boolean {
-    val localTokens = PackageIconResolver.tokenize(localName)
-    val candidateTokens = PackageIconResolver.tokenize(candidateName)
-    if (localTokens.isEmpty() || candidateTokens.isEmpty()) return false
-    if (localTokens != candidateTokens) return false
-
-    val localFamily = Regex("\\d+\\.\\d+").find(localName)?.value
-    val candidateFamily = Regex("\\d+\\.\\d+").find(candidateName)?.value
-    if (localFamily != null && candidateFamily != null && localFamily != candidateFamily) {
-        return false
-    }
-    return true
-}
+internal fun isConfidentNameMatch(localName: String, candidateName: String): Boolean =
+    PackageUpdatePlanner.isConfidentNameMatch(localName, candidateName)

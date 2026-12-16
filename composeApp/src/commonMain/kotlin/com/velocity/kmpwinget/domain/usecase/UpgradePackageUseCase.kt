@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 class UpgradePackageUseCase(
     private val packageRepository: IPackageRepository
 ) {
-    suspend fun execute(pkg: Package): Flow<OperationResult> {
+    fun execute(pkg: Package): Flow<OperationResult> {
         return packageRepository.upgradePackage(pkg)
     }
 }

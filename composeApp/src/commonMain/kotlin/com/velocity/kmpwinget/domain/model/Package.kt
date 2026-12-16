@@ -38,7 +38,8 @@ data class Package(
     val iconPath: String? = null,
     val uninstallString: String? = null,
     val quietUninstallString: String? = null,
-    val installLocation: String? = null
+    val installLocation: String? = null,
+    val updatePlan: PackageUpdatePlan? = null
 ) {
     val hasUpdate: Boolean
         get() {
