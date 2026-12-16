@@ -74,7 +74,6 @@ fun OperationDialog(
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Top Status Icon
                 val (icon, tint, isRotating) = when (result) {
                     is OperationResult.Loading -> Triple(
                         AppIcons.Sync,
@@ -114,7 +113,6 @@ fun OperationDialog(
 
                 Spacer(Modifier.height(16.dp))
 
-                // Title
                 val title = when (result) {
                     is OperationResult.Loading -> result.title
                     is OperationResult.Success -> "Operation Complete"
@@ -133,7 +131,6 @@ fun OperationDialog(
 
                 Spacer(Modifier.height(8.dp))
 
-                // Message / Subtitle
                 val message = when (result) {
                     is OperationResult.Loading -> result.message
                     is OperationResult.Success -> result.message
@@ -150,7 +147,6 @@ fun OperationDialog(
                     maxLines = 3
                 )
 
-                // Progress Indicator for Loading
                 if (result is OperationResult.Loading) {
                     Spacer(Modifier.height(18.dp))
 
@@ -187,7 +183,6 @@ fun OperationDialog(
                     }
                 }
 
-                // Log Output viewer section
                 val logText = when (result) {
                     is OperationResult.Loading -> result.logOutput
                     is OperationResult.Success -> result.logOutput
@@ -258,7 +253,6 @@ fun OperationDialog(
                     }
                 }
 
-                // Bottom Action Buttons
                 if (result !is OperationResult.Loading) {
                     Spacer(Modifier.height(20.dp))
 

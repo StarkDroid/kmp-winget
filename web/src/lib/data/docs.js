@@ -77,9 +77,9 @@ export const CLEANUP = page(
 	'Cleanup',
 	'Cleanup',
 	'trash',
-	'Find leftover app data, empty folders and broken registry references with safety scoring, explicit selection and reversible removal.',
+	'Find leftover app data, empty folders, broken registry references and orphaned drivers with safety scoring, explicit selection and reversible removal.',
 	[
-		{ id: 'modes', title: 'Three scan modes' },
+		{ id: 'modes', title: 'Four scan modes' },
 		{ id: 'scan', title: 'Run a scan' },
 		{ id: 'safety', title: 'Safety scores' },
 		{ id: 'selection', title: 'Select and remove' },

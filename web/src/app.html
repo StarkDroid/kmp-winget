@@ -31,7 +31,6 @@
 						localStorage.getItem('kmp-theme') ||
 						(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
 				} catch (error) {
-					/* Storage can be unavailable in private or embedded contexts. */
 				}
 				root.dataset.theme = theme;
 			})();

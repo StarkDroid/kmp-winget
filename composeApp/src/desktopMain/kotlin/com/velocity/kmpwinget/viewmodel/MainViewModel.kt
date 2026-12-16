@@ -68,7 +68,6 @@ class MainViewModel(
     private var cleanupJob: Job? = null
     private var uninstallDataJob: Job? = null
 
-    // Authoritative in-memory cache of package ID to available upgrade version
     private val knownUpgradeMap = mutableMapOf<String, String>()
 
     init {
@@ -143,7 +142,8 @@ class MainViewModel(
                 loadData(forceRefresh = intent.force)
             }
             is MainUiIntent.RequestUpgrade -> {
-                upgradeSingle(intent.pkg)
+                val fresh = _uiState.value.allPackages.firstOrNull { it.id == intent.pkg.id } ?: intent.pkg
+                upgradeSingle(fresh)
             }
             is MainUiIntent.RequestUninstall -> {
                 uninstallDataJob?.cancel()
@@ -209,7 +209,9 @@ class MainViewModel(
             }
             is MainUiIntent.RequestBatchUpgrade -> {
                 val selectedIds = _uiState.value.selectedPackageIds
-                val packagesToUpgrade = _uiState.value.allPackages.filter { selectedIds.contains(it.id) }
+                val packagesToUpgrade = _uiState.value.allPackages.filter {
+                    selectedIds.contains(it.id) && it.hasUpdate
+                }
                 if (packagesToUpgrade.isNotEmpty()) {
                     _uiState.update { it.copy(selectedPackageIds = emptySet(), isMultiSelectMode = false) }
                     enqueueBackgroundUpdates(packagesToUpgrade)
@@ -230,7 +232,6 @@ class MainViewModel(
             }
             is MainUiIntent.LaunchDiskCleanup -> {
                 viewModelScope.launch {
-                    // Silently spawn cleanmgr without opening operation dialog
                     systemToolsUseCase.openDiskCleanup()
                 }
             }
@@ -270,10 +271,22 @@ class MainViewModel(
             }
             is MainUiIntent.RequestDriverUpdate -> {
                 viewModelScope.launch {
-                    updateDriverUseCase.execute(intent.driver).collect { result ->
-                        _uiState.update { it.copy(operationResult = result) }
-                        if (result is OperationResult.Success) {
-                            loadData(forceRefresh = true)
+                    try {
+                        updateDriverUseCase.execute(intent.driver).collect { result ->
+                            _uiState.update { it.copy(operationResult = result) }
+                            if (result is OperationResult.Success) {
+                                loadData(forceRefresh = true)
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _uiState.update {
+                            it.copy(
+                                operationResult = OperationResult.Error(
+                                    "Driver update failed: ${e.message ?: "Unknown error"}"
+                                )
+                            )
                         }
                     }
                 }
@@ -503,7 +516,9 @@ class MainViewModel(
         val mode = current.mode
         val drive = _uiState.value.cleanup.selectedDriveRoot ?: "C:\\"
 
-        if (mode == CleanupMode.LEFTOVER_APPDATA && _uiState.value.allPackages.isEmpty()) {
+        if ((mode == CleanupMode.LEFTOVER_APPDATA || mode == CleanupMode.LEFTOVER_DRIVERS) &&
+            _uiState.value.allPackages.isEmpty()
+        ) {
             _uiState.update { state ->
                 state.copy(
                     cleanup = state.cleanup.copy(
@@ -525,6 +540,7 @@ class MainViewModel(
                         CleanupMode.LEFTOVER_APPDATA -> "Looking for leftover app data..."
                         CleanupMode.EMPTY_FOLDERS -> "Searching $drive for empty folder chains..."
                         CleanupMode.REGISTRY_CLEANING -> "Scanning registry references..."
+                        CleanupMode.LEFTOVER_DRIVERS -> "Scanning driver packages and services..."
                     },
                     selectedIds = emptySet(),
                     resultMessage = null,
@@ -550,6 +566,10 @@ class MainViewModel(
                     CleanupMode.REGISTRY_CLEANING -> cleanupUseCase.findRegistryIssues(
                         onProgress = ::updateCleanupStatus
                     )
+                    CleanupMode.LEFTOVER_DRIVERS -> cleanupUseCase.findDriverLeftovers(
+                        packages = _uiState.value.allPackages,
+                        onProgress = ::updateCleanupStatus
+                    )
                 }
 
                 _uiState.update { state ->
@@ -566,6 +586,10 @@ class MainViewModel(
                         CleanupMode.REGISTRY_CLEANING -> state.cleanup.copy(
                             registryItems = items,
                             hasScannedRegistry = true
+                        )
+                        CleanupMode.LEFTOVER_DRIVERS -> state.cleanup.copy(
+                            driverItems = items,
+                            hasScannedDrivers = true
                         )
                     }
                     val safeCount = items.count { it.safety == CleanupSafety.SAFE }
@@ -650,17 +674,28 @@ class MainViewModel(
 
                 _uiState.update { state ->
                     val deletedIds = report.deleted.map { it.id }.toSet()
-                    val isRegistry = state.cleanup.mode == CleanupMode.REGISTRY_CLEANING
                     val message = buildString {
-                        if (isRegistry) {
-                            append("Removed ${report.deleted.size} of ${selected.size} registry item(s)")
-                            if (report.backupLocation != null) {
-                                append(". A backup was saved to ${report.backupLocation} — double-click a .reg file there to restore")
+                        when (state.cleanup.mode) {
+                            CleanupMode.REGISTRY_CLEANING -> {
+                                append("Removed ${report.deleted.size} of ${selected.size} registry item(s)")
+                                if (report.backupLocation != null) {
+                                    append(". A backup was saved to ${report.backupLocation} — double-click a .reg file there to restore")
+                                }
                             }
-                        } else {
-                            append("Moved ${report.deleted.size} of ${selected.size} item(s) to the Recycle Bin")
-                            if (report.reclaimedBytes > 0L) {
-                                append(" and reclaimed ${Formatting.bytes(report.reclaimedBytes)}")
+                            CleanupMode.LEFTOVER_DRIVERS -> {
+                                append("Removed ${report.deleted.size} of ${selected.size} leftover driver item(s)")
+                                if (report.reclaimedBytes > 0L) {
+                                    append(" and reclaimed ${Formatting.bytes(report.reclaimedBytes)}")
+                                }
+                                if (report.backupLocation != null) {
+                                    append(". Driver service backups were saved to ${report.backupLocation}")
+                                }
+                            }
+                            else -> {
+                                append("Moved ${report.deleted.size} of ${selected.size} item(s) to the Recycle Bin")
+                                if (report.reclaimedBytes > 0L) {
+                                    append(" and reclaimed ${Formatting.bytes(report.reclaimedBytes)}")
+                                }
                             }
                         }
                         if (report.failed.isNotEmpty()) {
@@ -675,6 +710,7 @@ class MainViewModel(
                             leftoverItems = state.cleanup.leftoverItems.filterNot { it.id in deletedIds },
                             emptyFolderItems = state.cleanup.emptyFolderItems.filterNot { it.id in deletedIds },
                             registryItems = state.cleanup.registryItems.filterNot { it.id in deletedIds },
+                            driverItems = state.cleanup.driverItems.filterNot { it.id in deletedIds },
                             selectedIds = state.cleanup.selectedIds - deletedIds,
                             isDeleting = false,
                             scanStatus = "Cleanup complete.",
@@ -773,6 +809,8 @@ class MainViewModel(
                         )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -802,7 +840,6 @@ class MainViewModel(
             )
         }
 
-        // packagesJob: collects the registry snapshot first, then the authoritative WinGet list.
         packagesJob?.cancel()
         packagesJob = viewModelScope.launch {
             try {
@@ -858,13 +895,9 @@ class MainViewModel(
             }
         }
 
-        // upgradesJob: publish known updates first, then enrich with local app matches.
-        // Local app resolution can be slow (one catalog query per local app), so it must never
-        // block the Updates tab from showing the WinGet/MSStore results.
         upgradesJob?.cancel()
         upgradesJob = viewModelScope.launch {
             try {
-                // Wait for the installed package list so the candidate set is complete.
                 packagesJob?.join()
                 _uiState.update {
                     it.copy(
@@ -880,12 +913,9 @@ class MainViewModel(
                     }
                 }
 
-                // Publish the fast results immediately. The tab shows this list while the local
-                // app scan continues; the loader only remains when there is nothing to show yet.
                 publishUpdateState(baselineUpdates, emptyList(), checking = true)
                 refreshSystemStats()
 
-                // Enrich with local/ARP packages that need a catalog lookup.
                 val currentPackages = _uiState.value.allPackages
                 _uiState.update {
                     it.copy(
@@ -938,7 +968,6 @@ class MainViewModel(
             }
         }
 
-        // driversJob: enumerates the driver store, then checks the Windows Update Agent.
         driversJob?.cancel()
         driversJob = viewModelScope.launch {
             try {
@@ -967,8 +996,6 @@ class MainViewModel(
                     refreshSystemStats()
                 }
 
-                // Resolve available driver updates through the Windows Update Agent.
-                // The repository caches the WUA search, so repeated refreshes stay cheap.
                 val currentDrivers = _uiState.value.drivers
                 if (currentDrivers.isNotEmpty()) {
                     _uiState.update {
@@ -1020,7 +1047,8 @@ class MainViewModel(
                 if (resolved != null) {
                     pkg.copy(
                         availableVersion = resolved.availableVersion,
-                        matchedWingetId = resolved.matchedWingetId
+                        matchedWingetId = resolved.matchedWingetId,
+                        updatePlan = resolved.updatePlan ?: pkg.updatePlan
                     )
                 } else {
                     val updateVer = knownUpgradeMap[pkg.id]
@@ -1059,6 +1087,8 @@ class MainViewModel(
 
         return try {
             getPackagesUseCase.resolveUpdatesForLocalPackages(localApps, forceRefresh, onProgress)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             emptyList()
         }
@@ -1166,7 +1196,6 @@ class MainViewModel(
                     break
                 }
 
-                // Update task to IN_PROGRESS
                 _uiState.update { state ->
                     val updated = state.backgroundQueue.tasks.map {
                         if (it.id == nextTask.id) {
@@ -1177,20 +1206,20 @@ class MainViewModel(
                 }
 
                 var isTaskSuccess = false
-                val logsBuilder = StringBuilder()
+                var taskLogs = ""
 
                 try {
                     upgradePackageUseCase.execute(nextTask.pkg).collect { result ->
                         when (result) {
                             is OperationResult.Loading -> {
-                                logsBuilder.append(result.logOutput)
+                                if (result.logOutput.isNotBlank()) taskLogs = result.logOutput
                                 _uiState.update { state ->
                                     val updated = state.backgroundQueue.tasks.map {
                                         if (it.id == nextTask.id) {
                                             it.copy(
                                                 progress = result.currentProgress ?: 0.5f,
                                                 message = result.message,
-                                                logs = logsBuilder.toString()
+                                                logs = taskLogs
                                             )
                                         } else it
                                     }
@@ -1199,18 +1228,21 @@ class MainViewModel(
                             }
                             is OperationResult.Success -> {
                                 isTaskSuccess = true
+                                if (result.logOutput.isNotBlank()) taskLogs = result.logOutput
                             }
                             is OperationResult.Error -> {
                                 isTaskSuccess = false
+                                if (result.logOutput.isNotBlank()) taskLogs = result.logOutput
                             }
                             else -> {}
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     isTaskSuccess = false
                 }
 
-                // Mark task as COMPLETED or FAILED
                 _uiState.update { state ->
                     val updated = state.backgroundQueue.tasks.map {
                         if (it.id == nextTask.id) {
@@ -1238,10 +1270,18 @@ class MainViewModel(
 
     private fun upgradeSingle(pkg: Package) {
         viewModelScope.launch {
-            upgradePackageUseCase.execute(pkg).collect { result ->
-                _uiState.update { it.copy(operationResult = result) }
-                if (result is OperationResult.Success) {
-                    loadData(forceRefresh = true)
+            try {
+                upgradePackageUseCase.execute(pkg).collect { result ->
+                    _uiState.update { it.copy(operationResult = result) }
+                    if (result is OperationResult.Success) {
+                        loadData(forceRefresh = true)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(operationResult = OperationResult.Error("Update failed: ${e.message ?: "Unknown error"}"))
                 }
             }
         }
@@ -1249,10 +1289,18 @@ class MainViewModel(
 
     private fun uninstallSingle(pkg: Package, options: UninstallOptions) {
         viewModelScope.launch {
-            uninstallPackageUseCase.execute(pkg, options).collect { result ->
-                _uiState.update { it.copy(operationResult = result) }
-                if (result is OperationResult.Success) {
-                    loadData(forceRefresh = true)
+            try {
+                uninstallPackageUseCase.execute(pkg, options).collect { result ->
+                    _uiState.update { it.copy(operationResult = result) }
+                    if (result is OperationResult.Success) {
+                        loadData(forceRefresh = true)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(operationResult = OperationResult.Error("Uninstall failed: ${e.message ?: "Unknown error"}"))
                 }
             }
         }
@@ -1260,10 +1308,18 @@ class MainViewModel(
 
     private fun deleteSingleDriver(driver: DriverPackage) {
         viewModelScope.launch {
-            updateDriverUseCase.deleteDriver(driver).collect { result ->
-                _uiState.update { it.copy(operationResult = result) }
-                if (result is OperationResult.Success) {
-                    loadData(forceRefresh = true)
+            try {
+                updateDriverUseCase.deleteDriver(driver).collect { result ->
+                    _uiState.update { it.copy(operationResult = result) }
+                    if (result is OperationResult.Success) {
+                        loadData(forceRefresh = true)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(operationResult = OperationResult.Error("Driver deletion failed: ${e.message ?: "Unknown error"}"))
                 }
             }
         }
@@ -1275,11 +1331,19 @@ class MainViewModel(
         if (packagesToUninstall.isEmpty()) return
 
         viewModelScope.launch {
-            batchOperationUseCase.uninstallMultiple(packagesToUninstall, options).collect { result ->
-                _uiState.update { it.copy(operationResult = result) }
-                if (result is OperationResult.Success) {
-                    _uiState.update { it.copy(selectedPackageIds = emptySet(), isMultiSelectMode = false) }
-                    loadData(forceRefresh = true)
+            try {
+                batchOperationUseCase.uninstallMultiple(packagesToUninstall, options).collect { result ->
+                    _uiState.update { it.copy(operationResult = result) }
+                    if (result is OperationResult.Success) {
+                        _uiState.update { it.copy(selectedPackageIds = emptySet(), isMultiSelectMode = false) }
+                        loadData(forceRefresh = true)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(operationResult = OperationResult.Error("Batch uninstall failed: ${e.message ?: "Unknown error"}"))
                 }
             }
         }

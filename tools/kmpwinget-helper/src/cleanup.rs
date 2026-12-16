@@ -1017,4 +1017,3 @@ fn emit_error(message: &str) {
     println!("{event}");
     let _ = std::io::stdout().flush();
 }
-

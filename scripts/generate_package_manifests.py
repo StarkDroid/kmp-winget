@@ -124,7 +124,6 @@ def write_text(path: Path, content: str) -> None:
 def winget_version_manifest(version: str) -> str:
     return f"""\
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.version.{MANIFEST_VERSION}.schema.json
-
 PackageIdentifier: {PACKAGE_IDENTIFIER}
 PackageVersion: {version}
 DefaultLocale: en-US
@@ -136,7 +135,6 @@ ManifestVersion: {MANIFEST_VERSION}
 def winget_locale_manifest(version: str) -> str:
     return f"""\
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.{MANIFEST_VERSION}.schema.json
-
 PackageIdentifier: {PACKAGE_IDENTIFIER}
 PackageVersion: {version}
 PackageLocale: en-US
@@ -173,9 +171,6 @@ def winget_installer_manifest(
     msi: dict[str, Any] | None,
     product_code: str | None,
 ) -> str:
-    # WinGet installs the MSI. The .exe is a jpackage/WiX wrapper of the same
-    # payload, so listing it as a second installer only creates ambiguous
-    # upgrade and uninstall detection. Direct downloads still offer the .exe.
     if not msi:
         fail("release has no .msi installer asset")
 
@@ -199,7 +194,6 @@ AppsAndFeaturesEntries:
 
     return f"""\
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.{MANIFEST_VERSION}.schema.json
-
 PackageIdentifier: {PACKAGE_IDENTIFIER}
 PackageVersion: {version}
 Platform:

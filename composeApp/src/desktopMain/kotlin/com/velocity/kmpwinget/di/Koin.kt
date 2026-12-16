@@ -25,14 +25,12 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val appModule = module {
-    // Repositories
     single<IPackageRepository> { PackageRepositoryImpl() }
     single<ISystemRepository> { SystemRepositoryImpl() }
     single<IDriverRepository> { DriverRepositoryImpl() }
     single<ICleanupRepository> { CleanupRepositoryImpl() }
     single<IAppUpdateRepository> { AppUpdateRepositoryImpl() }
 
-    // UseCases
     single { GetPackagesUseCase(get()) }
     single { UpgradePackageUseCase(get()) }
     single { UninstallPackageUseCase(get()) }
@@ -44,7 +42,6 @@ val appModule = module {
     single { CleanupUseCase(get()) }
     single { AppUpdateUseCase(get()) }
 
-    // ViewModel
     viewModel {
         MainViewModel(
             getPackagesUseCase = get(),

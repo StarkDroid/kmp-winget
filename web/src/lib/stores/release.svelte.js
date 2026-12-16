@@ -33,7 +33,6 @@ function cache(data) {
 	try {
 		localStorage.setItem(CACHE_KEY, JSON.stringify({ ...data, at: Date.now() }));
 	} catch (error) {
-		/* A full or unavailable storage should never break the page. */
 	}
 }
 
@@ -45,7 +44,6 @@ export async function loadRelease() {
 		const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
 		if (cached && cached.at && Date.now() - cached.at < MAX_AGE) apply(cached);
 	} catch (error) {
-		/* Ignore malformed caches. */
 	}
 
 	release.loading = true;
@@ -85,7 +83,6 @@ export async function loadRelease() {
 		apply({ version, assets, stars });
 		cache({ version: release.version, assets: release.assets, stars: release.stars });
 	} catch (error) {
-		/* Offline or rate-limited: keep the bundled version and release links. */
 	} finally {
 		release.loading = false;
 		release.loaded = true;

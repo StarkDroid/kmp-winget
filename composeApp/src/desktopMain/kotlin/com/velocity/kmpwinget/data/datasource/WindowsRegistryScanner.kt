@@ -52,7 +52,6 @@ object WindowsRegistryScanner {
                     try {
                         val subPath = "$path\\$subKey"
 
-                        // Skip system components or Windows updates if flag is set
                         if (Advapi32Util.registryValueExists(hKey, subPath, "SystemComponent")) {
                             val sysComp = Advapi32Util.registryGetIntValue(hKey, subPath, "SystemComponent")
                             if (sysComp == 1) continue
@@ -119,7 +118,6 @@ object WindowsRegistryScanner {
                         val id = "${root.idPrefix}\\$subKey"
                         val nameKey = name.lowercase()
 
-                        // Deduplicate by normalized display name, preferring an entry with a version.
                         if (!results.containsKey(nameKey) || (results[nameKey]?.version.isNullOrBlank() && version.isNotBlank())) {
                             results[nameKey] = Package(
                                 id = id,

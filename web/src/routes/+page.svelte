@@ -448,7 +448,6 @@
 </section>
 
 <style>
-	/* Hero ------------------------------------------------------------------ */
 
 	.hero {
 		position: relative;
@@ -514,8 +513,6 @@
 		letter-spacing: 0.02em;
 	}
 
-	/* Marquee --------------------------------------------------------------- */
-
 	.marquee {
 		margin-top: clamp(2.5rem, 5vw, 3.8rem);
 		overflow: hidden;
@@ -570,8 +567,6 @@
 		}
 	}
 
-	/* Metrics --------------------------------------------------------------- */
-
 	.proof {
 		padding-block: 1rem 0;
 	}
@@ -621,8 +616,6 @@
 		color: var(--text-faint);
 		font-size: 0.68rem;
 	}
-
-	/* Bento ----------------------------------------------------------------- */
 
 	.bento {
 		display: grid;
@@ -757,8 +750,6 @@
 		font-size: 0.8rem;
 		line-height: 1.65;
 	}
-
-	/* Mini demos ------------------------------------------------------------ */
 
 	.update-demo {
 		margin-top: auto;
@@ -929,8 +920,6 @@
 		background: linear-gradient(180deg, var(--accent), var(--accent-line));
 	}
 
-	/* Native ---------------------------------------------------------------- */
-
 	.native-section {
 		padding-top: 0;
 	}
@@ -990,8 +979,6 @@
 		color: var(--text-muted);
 		font-size: 0.78rem;
 	}
-
-	/* Docs ------------------------------------------------------------------ */
 
 	.docs-layout {
 		display: grid;
@@ -1134,8 +1121,6 @@
 		text-underline-offset: 0.18em;
 	}
 
-	/* Requirements ---------------------------------------------------------- */
-
 	.requirements {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1159,8 +1144,6 @@
 		flex: none;
 		color: var(--accent-strong);
 	}
-
-	/* Privacy --------------------------------------------------------------- */
 
 	.split-section {
 		background: var(--bg-soft);
@@ -1271,8 +1254,6 @@
 		font-size: 0.68rem;
 	}
 
-	/* FAQ ------------------------------------------------------------------- */
-
 	.faq-shell {
 		display: grid;
 		grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
@@ -1364,8 +1345,6 @@
 		line-height: 1.7;
 	}
 
-	/* CTA ------------------------------------------------------------------- */
-
 	.cta-section {
 		padding-top: 0;
 	}
@@ -1445,8 +1424,6 @@
 		text-decoration: underline;
 		text-underline-offset: 0.2em;
 	}
-
-	/* Responsive ------------------------------------------------------------ */
 
 	@media (max-width: 1080px) {
 		.hero-grid {

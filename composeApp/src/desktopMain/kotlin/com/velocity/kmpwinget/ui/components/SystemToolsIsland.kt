@@ -67,7 +67,6 @@ fun SystemToolsIsland(
                     )
                 }
             } else {
-                // Responsive Grid: 2 columns
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     stats.drives.chunked(2).forEach { rowDrives ->
                         Row(
@@ -100,12 +99,10 @@ fun SystemToolsIsland(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Row 1: CPU & RAM Cards
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // CPU Telemetry Card
                     Box(modifier = Modifier.weight(1f)) {
                         TelemetryCard(
                             title = "Processor (CPU)",
@@ -119,7 +116,6 @@ fun SystemToolsIsland(
                         )
                     }
 
-                    // Memory (RAM) Telemetry Card
                     Box(modifier = Modifier.weight(1f)) {
                         TelemetryCard(
                             title = "Memory (RAM)",
@@ -134,12 +130,10 @@ fun SystemToolsIsland(
                     }
                 }
 
-                // Row 2: GPU & Live Internet Speed Cards
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // GPU Card
                     Box(modifier = Modifier.weight(1f)) {
                         val gpuDetails = buildList {
                             if (telemetry.vramTotalGb > 0) {
@@ -168,7 +162,6 @@ fun SystemToolsIsland(
                         )
                     }
 
-                    // Live Network Speed Card
                     Box(modifier = Modifier.weight(1f)) {
                         NetworkSpeedCard(telemetry = telemetry, isDarkMode = isDarkMode)
                     }
@@ -475,7 +468,6 @@ private fun NetworkSpeedCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Download Speed
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = AppIcons.ArrowDownward,
@@ -503,7 +495,6 @@ private fun NetworkSpeedCard(
                     }
                 }
 
-                // Upload Speed
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = AppIcons.ArrowUpward,

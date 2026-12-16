@@ -38,7 +38,7 @@ import com.velocity.kmpwinget.theme.IslandRoundedCheckbox
 import com.velocity.kmpwinget.theme.subtleIslandControl
 
 @Composable
-fun CleanupTableHeader(isRegistryMode: Boolean, isDarkMode: Boolean) {
+fun CleanupTableHeader(isRegistryMode: Boolean, isDriverMode: Boolean, isDarkMode: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -50,7 +50,11 @@ fun CleanupTableHeader(isRegistryMode: Boolean, isDarkMode: Boolean) {
         Spacer(Modifier.width(8.dp))
 
         HeaderText(
-            text = if (isRegistryMode) "Registry Entry" else "Folder / File",
+            text = when {
+                isRegistryMode -> "Registry Entry"
+                isDriverMode -> "Driver / Service Entry"
+                else -> "Folder / File"
+            },
             modifier = Modifier.weight(1f)
         )
         HeaderText(
@@ -129,6 +133,7 @@ fun CleanupTableRow(
             ) {
                 Icon(
                     imageVector = when {
+                        item.driverTarget != null -> AppIcons.CircuitBoard
                         item.registryTarget != null -> AppIcons.Tune
                         item.isDirectory -> AppIcons.Folder
                         else -> AppIcons.Description
@@ -215,10 +220,10 @@ fun CleanupTableRow(
             ) {
                 Icon(
                     imageVector = AppIcons.OpenInNew,
-                    contentDescription = if (item.registryTarget != null) {
-                        "Open Registry Editor"
-                    } else {
-                        "Open in Explorer"
+                    contentDescription = when {
+                        item.driverTarget != null -> "Open Device Manager"
+                        item.registryTarget != null -> "Open Registry Editor"
+                        else -> "Open in Explorer"
                     },
                     modifier = Modifier.size(14.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant

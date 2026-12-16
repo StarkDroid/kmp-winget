@@ -87,9 +87,21 @@
 />
 
 <p>
-	If a local package has a matched WinGet identifier, the app first tries
-	<code>winget upgrade --id</code>. When the vendor only supports a fresh installer, it falls
-	back to <code>winget install --id</code> so an in-place upgrade can still complete.
+	Before an update is shown, the app prepares one concrete update method for each package:
+	Scoop-managed installs prepare <code>scoop update</code>; exact WinGet and Store identities
+	prepare a WinGet upgrade; confidently matched local packages prepare
+	<code>winget install --id &lt;id&gt; --exact</code>; and unmatched local packages prepare the
+	registered vendor installer, or an interactive WinGet install by name when no vendor installer
+	exists. This preparation also checks the catalogue display name against the local product name,
+	so an identifier that points to a different product variant is never executed — such a package
+	uses its vendor installer instead.
+</p>
+<p>
+	Clicking <strong>Update</strong> runs only the prepared method, with no extra source probing,
+	validation or retry loop at click time. Every update is still verified afterwards against the
+	installed version. Vendor installers sometimes exit successfully without changing anything; when
+	the version did not move, the app reports an honest error naming the prepared method and the
+	version still installed instead of claiming success.
 </p>
 
 <h2 id="local-apps">Local and non-WinGet apps</h2>
@@ -102,11 +114,13 @@
 	<li>Strip vendor suffixes, architecture tags and version numbers from the display name.</li>
 	<li>Search WinGet for candidate packages.</li>
 	<li>Use <code>VersionComparator.isNewer</code> to decide whether an update really exists.</li>
-	<li>Attach the matched identifier and the available version to the local row.</li>
+	<li>Attach the matched identifier and the available version only on a confident match: the
+		normalized names must be equivalent, so product variants (for example a cloud edition of a
+		desktop app) are never silently substituted.</li>
 </ul>
 <p>
-	False positives are possible when a registry name is generic. Check the matched identifier
-	before updating, especially for apps with a custom vendor updater.
+	Matches are deliberately strict. When no confident match exists, updates for that package go
+	through the vendor installer registered for it instead of a guessed catalogue entry.
 </p>
 
 <h2 id="uninstall">Uninstall a package</h2>
@@ -114,9 +128,17 @@
 <ol>
 	<li>For local/ARP packages, run the registered <code>QuietUninstallString</code> or <code>UninstallString</code>.</li>
 	<li>If that is unavailable or fails, fall back to <code>winget uninstall --id</code>.</li>
-	<li>Translate MsiExec <code>/I</code> verbs to <code>/X</code> and append <code>/qn /norestart</code>.</li>
-	<li>After a successful uninstall, optionally move matching app-data folders to the Recycle Bin.</li>
+	<li>Translate MsiExec <code>/I</code> verbs to <code>/X</code> and append <code>/qn /norestart</code> for unattended runs.</li>
+	<li>If the package is still installed afterwards, retry interactively so you can drive the
+		vendor wizard yourself.</li>
+	<li>After a verified uninstall, optionally move matching app-data folders to the Recycle Bin.</li>
 </ol>
+<p>
+	An uninstall only counts as successful once the package is verifiably gone from the installed
+	list. Batch uninstalls are strictly sequential: each package — including any interactive
+	uninstaller window it opens — finishes completely before the next one starts, so wizards
+	never pile up and nothing is reported done early.
+</p>
 
 <p>
 	The confirmation dialog has two opt-in options. <strong>Also remove app data</strong> shows a

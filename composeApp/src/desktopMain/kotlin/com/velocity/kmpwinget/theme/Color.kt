@@ -3,17 +3,14 @@ package com.velocity.kmpwinget.theme
 import androidx.compose.ui.graphics.Color
 
 object AppColors {
-    // Single restrained brand accent: Velocity Jade
     val primaryLight = Color(0xFF0F766E)
     val primaryDark = Color(0xFF5EEAD4)
     val primaryContainerLight = Color(0xFFE3F4F1)
     val primaryContainerDark = Color(0xFF0A2C29)
 
-    // Glowing accent for selected tabs
     val glowAccentLight = Color(0xFF0D9488)
     val glowAccentDark = Color(0xFF2DD4BF)
 
-    // Neutral canvas and surfaces
     val canvasBackgroundLight = Color(0xFFECEEF2)
     val canvasBackgroundDark = Color(0xFF060608)
     val canvasTopLight = Color(0xFFF5F6F9)
@@ -32,7 +29,6 @@ object AppColors {
     val islandStrokeLight = Color(0xFFE1E4EA)
     val islandStrokeDark = Color(0xFF27272F)
 
-    // Table rows
     val rowHoverLight = Color(0x0A000000)
     val rowHoverDark = Color(0x14FFFFFF)
     val rowSelectedLight = Color(0x140F766E)
@@ -40,7 +36,6 @@ object AppColors {
     val rowDividerLight = Color(0xFFEFEFF2)
     val rowDividerDark = Color(0xFF1F1F24)
 
-    // Semantic status only
     val upgradeAvailableLight = Color(0xFF15803D)
     val upgradeAvailableDark = Color(0xFF4ADE80)
     val upgradeBadgeBgLight = Color(0xFFF0FDF4)
@@ -60,11 +55,9 @@ object AppColors {
     val headerWingetTextColorDark = Color(0xFF5EEAD4)
     val switchCheckedTrackColor = Color(0xFF0F766E)
 
-    // Brand-tinted avatars keep list thumbnails on-palette
     val avatarGradientStart = Color(0xFF0F766E)
     val avatarGradientEnd = Color(0xFF0B4F4A)
 
-    // Neutral metadata badges
     val badgeWingetLight = Color(0xFF52525B)
     val badgeWingetDark = Color(0xFFA1A1AA)
     val badgeWingetBgLight = Color(0xFFF4F4F5)

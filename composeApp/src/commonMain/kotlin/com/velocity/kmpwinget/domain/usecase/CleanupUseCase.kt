@@ -45,6 +45,23 @@ class CleanupUseCase(
         return cleanupRepository.scanRegistryIssues(onProgress)
     }
 
+    suspend fun findDriverLeftovers(
+        packages: List<Package>,
+        onProgress: (CleanupScanProgress) -> Unit
+    ): List<CleanupItem> {
+        val activeNames = buildList {
+            packages.forEach { pkg ->
+                add(pkg.name)
+                pkg.publisher?.let(::add)
+                add(pkg.id)
+                add(pkg.id.substringAfterLast('\\'))
+                pkg.matchedWingetId?.let(::add)
+            }
+        }.filter { it.isNotBlank() }.distinct()
+
+        return cleanupRepository.scanDriverLeftovers(activeNames, onProgress)
+    }
+
     suspend fun deleteItems(
         items: List<CleanupItem>,
         onProgress: (String) -> Unit
@@ -53,6 +70,6 @@ class CleanupUseCase(
     }
 
     fun revealInExplorer(item: CleanupItem): Boolean {
-        return cleanupRepository.revealInExplorer(item.path)
+        return cleanupRepository.revealInExplorer(item)
     }
 }

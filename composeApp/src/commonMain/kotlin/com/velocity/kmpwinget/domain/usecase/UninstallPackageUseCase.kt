@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 class UninstallPackageUseCase(
     private val packageRepository: IPackageRepository
 ) {
-    suspend fun execute(pkg: Package, options: UninstallOptions = UninstallOptions()): Flow<OperationResult> {
+    fun execute(pkg: Package, options: UninstallOptions = UninstallOptions()): Flow<OperationResult> {
         return packageRepository.uninstallPackage(pkg, options)
     }
 }

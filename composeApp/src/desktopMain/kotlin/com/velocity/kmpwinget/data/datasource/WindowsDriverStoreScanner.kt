@@ -2,10 +2,9 @@ package com.velocity.kmpwinget.data.datasource
 
 import com.velocity.kmpwinget.domain.model.DriverPackage
 import com.velocity.kmpwinget.platform.WindowsNativeBridge
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.nio.charset.Charset
 
 object WindowsDriverStoreScanner {
@@ -14,16 +13,15 @@ object WindowsDriverStoreScanner {
         if (!WindowsNativeBridge.isWindows) return@withContext emptyList()
 
         try {
-            val process = ProcessBuilder("pnputil.exe", "/enum-drivers")
-                .redirectErrorStream(true)
-                .start()
-
-            // pnputil writes using the console code page, unlike winget's UTF-8 output.
-            val reader = BufferedReader(InputStreamReader(process.inputStream, Charset.defaultCharset()))
-            val lines = reader.readLines()
-            process.waitFor()
-
-            if (process.exitValue() == 0) parsePnpUtilOutput(lines) else emptyList()
+            val result = ProcessRunner.runCapture(
+                command = listOf("pnputil.exe", "/enum-drivers"),
+                timeoutMs = 60_000L,
+                charset = Charset.defaultCharset(),
+                waitForProcessTree = false
+            )
+            if (result.exitCode == 0) parsePnpUtilOutput(result.output.lines()) else emptyList()
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Throwable) {
             emptyList()
         }
@@ -80,7 +78,6 @@ object WindowsDriverStoreScanner {
                 key.contains("provider name") -> currentProviderName = value
                 key.contains("class name") -> currentClassName = value
                 key.contains("driver version") -> {
-                    // e.g. "08/20/2024 2.2.0.134"
                     if (value.contains(" ")) {
                         currentDriverDate = value.substringBefore(" ").trim()
                         currentDriverVersion = value.substringAfter(" ").trim()

@@ -9,23 +9,17 @@ import com.velocity.kmpwinget.domain.model.CleanupSafety
 import com.velocity.kmpwinget.domain.model.CleanupScanProgress
 import com.velocity.kmpwinget.domain.model.RegistryCleanupTarget
 import com.velocity.kmpwinget.platform.WindowsNativeBridge
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.charset.Charset
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
 
-/**
- * Targeted registry cleanup in the style of classic PC tune-up tools.
- *
- * The scan only inspects a small set of well-known roots (Uninstall, Run, SharedDLLs,
- * MuiCache and App Paths) and flags entries whose referenced executable or folder no
- * longer exists. Removal always exports a `.reg` backup first, so a mistaken cleanup
- * can be undone by double-clicking the backup file.
- */
 object WindowsRegistryCleaner {
 
     private const val HIVE_MACHINE = "HKEY_LOCAL_MACHINE"
@@ -200,8 +194,6 @@ object WindowsRegistryCleaner {
         installLocationExists: Boolean
     ): Pair<CleanupSafety, String>? {
         if (isMsiExecCommand(uninstallCommand)) {
-            // Many MSI entries legitimately have no InstallLocation, so a blank value
-            // is not evidence of an orphan. Only a stated folder that is gone counts.
             return if (installLocation.isNotBlank() && !installLocationExists) {
                 CleanupSafety.RECENTLY_USED to
                     "Windows Installer entry whose install folder no longer exists."
@@ -398,15 +390,21 @@ object WindowsRegistryCleaner {
         false
     }
 
-    private fun exportKey(target: RegistryCleanupTarget, file: File): Boolean {
+    private suspend fun exportKey(target: RegistryCleanupTarget, file: File): Boolean {
         return try {
-            val process = ProcessBuilder(
-                "reg.exe", "export",
-                "${target.hive}\\${target.keyPath}",
-                file.absolutePath, "/y"
-            ).redirectErrorStream(true).start()
-            process.inputStream.bufferedReader().use { it.readText() }
-            process.waitFor() == 0 && file.isFile && file.length() > 0L
+            val result = ProcessRunner.runCapture(
+                command = listOf(
+                    "reg.exe", "export",
+                    "${target.hive}\\${target.keyPath}",
+                    file.absolutePath, "/y"
+                ),
+                timeoutMs = 60_000L,
+                charset = Charset.defaultCharset(),
+                waitForProcessTree = false
+            )
+            result.isSuccess && file.isFile && file.length() > 0L
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             false
         }

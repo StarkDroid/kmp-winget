@@ -51,7 +51,6 @@ fun AppHeaderIsland(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // App Identity Brand
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -119,7 +118,6 @@ fun AppHeaderIsland(
 
         Spacer(Modifier.weight(1f))
 
-        // App Update
         Box(
             modifier = Modifier
                 .subtleIslandControl(shape = RoundedCornerShape(8.dp), isDarkMode = isDarkMode)
@@ -137,7 +135,6 @@ fun AppHeaderIsland(
 
         Spacer(Modifier.width(8.dp))
 
-        // Dark / Light Mode Toggle Button
         Box(
             modifier = Modifier
                 .subtleIslandControl(shape = RoundedCornerShape(8.dp), isDarkMode = isDarkMode)

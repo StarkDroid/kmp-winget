@@ -48,17 +48,6 @@ private fun tokenizeName(value: String): List<String> {
         .filter { it.isNotBlank() }
 }
 
-/**
- * Filesystem scanner backing the Cleanup page.
- *
- * Leftover app data is discovered by comparing immediate children of the common
- * per-user and machine data roots against the names of installed applications and
- * drivers. Empty folder chains are discovered with a depth-first walk that treats
- * a directory as empty only when its whole subtree contains no real files.
- *
- * The scanner never follows reparse points and refuses to descend into Windows
- * system directories.
- */
 object WindowsCleanupScanner {
 
     private const val FILE_ATTRIBUTE_REPARSE_POINT = 0x400
@@ -268,14 +257,6 @@ object WindowsCleanupScanner {
             )
     }
 
-    /**
-     * Finds app-data folders that belong to a single package before it is uninstalled.
-     *
-     * Unlike the leftover scan, this matches folder names against the package name
-     * itself. Only direct children of the known data roots are considered, and a
-     * folder must match the package name exactly (or by a conservative prefix), so
-     * shared vendor folders are never selected.
-     */
     suspend fun scanPackageAppData(
         pkg: Package,
         onProgress: (CleanupScanProgress) -> Unit
@@ -369,7 +350,6 @@ object WindowsCleanupScanner {
             val normalized = normalizeName(PackageDeduplicator.normalizeName(pkg.name))
             if (normalized.length >= 3 && normalized !in cleanupStopWords) add(normalized)
 
-            // Drop a leading vendor word so "Microsoft Teams" also matches a "Teams" folder.
             val withoutVendor = pkg.name
                 .replace(Regex("^\\s*(microsoft|google|adobe)\\s+", RegexOption.IGNORE_CASE), "")
             val normalizedShort = normalizeName(PackageDeduplicator.normalizeName(withoutVendor))
@@ -513,8 +493,6 @@ object WindowsCleanupScanner {
 
             if (attributes.isDirectory) {
                 if (attributes.isSystem || shouldSkipEmptyScanDirectory(child)) {
-                    // Protected subtrees count as content so their parent is never
-                    // offered for deletion.
                     hasFiles = true
                     continue
                 }
@@ -543,8 +521,6 @@ object WindowsCleanupScanner {
             )
         }
 
-        // This directory has real content, so every empty child subtree is an
-        // independent chain that can be cleaned on its own.
         emptyChildren.forEach { (child, emptyFolderCount) ->
             addEmptyFolderItem(child, driveLabel, emptyFolderCount, state)
         }
@@ -776,8 +752,6 @@ object WindowsCleanupScanner {
             return CleanupSafety.IN_USE to "Currently used by $processName."
         }
 
-        // Last-access timestamps are deliberately ignored: Windows frequently
-        // disables them, and directory traversal can update them by itself.
         val newestActivity = newestModifiedEpochMs ?: 0L
         if (newestActivity <= 0L) {
             return CleanupSafety.RECENTLY_USED to
@@ -793,7 +767,9 @@ object WindowsCleanupScanner {
             CleanupCategory.REGISTRY_STARTUP,
             CleanupCategory.REGISTRY_SHARED_DLL,
             CleanupCategory.REGISTRY_MUICACHE,
-            CleanupCategory.REGISTRY_APP_PATH -> APP_DATA_SAFE_AFTER_DAYS
+            CleanupCategory.REGISTRY_APP_PATH,
+            CleanupCategory.DRIVER_PACKAGE,
+            CleanupCategory.DRIVER_SERVICE -> APP_DATA_SAFE_AFTER_DAYS
         }
 
         return when {

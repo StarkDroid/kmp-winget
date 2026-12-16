@@ -37,10 +37,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * Islands Theme Container Modifier.
- * Groups UI sections into beautiful elevated "Islands" with clean borders and subtle shadows.
- */
 fun Modifier.islandContainer(
     shape: Shape = RoundedCornerShape(18.dp),
     isDarkMode: Boolean = false,
@@ -77,10 +73,6 @@ fun Modifier.islandContainer(
         }
 }
 
-/**
- * Aesthetic Tab Underglow Modifier.
- * Renders a soft luminous neon underglow beam directly beneath the selected tab item.
- */
 fun Modifier.tabUnderglow(
     isSelected: Boolean,
     isDarkMode: Boolean,
@@ -96,7 +88,6 @@ fun Modifier.tabUnderglow(
         val width = size.width
         val height = size.height
 
-        // Diffuse soft glow radiating upward/downward from the bottom
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
@@ -111,7 +102,6 @@ fun Modifier.tabUnderglow(
             size = Size(width, glowHeight)
         )
 
-        // Focused bright underglow beam at the bottom edge
         val beamInset = width * 0.12f
         val beamWidth = width - (beamInset * 2)
 
@@ -133,10 +123,6 @@ fun Modifier.tabUnderglow(
     }
 }
 
-/**
- * Aesthetic Button Underglow Modifier.
- * Casts a luminous underglow beneath interactive action buttons, intensifying when hovered.
- */
 fun Modifier.buttonUnderglow(
     isDarkMode: Boolean,
     glowColor: Color,
@@ -155,7 +141,6 @@ fun Modifier.buttonUnderglow(
 
         val beamAlpha = (if (isDarkMode) 0.95f else 0.85f) * animatedHoverAlpha.coerceAtMost(1.0f)
 
-        // Focused bright underglow beam at the bottom edge
         val beamInset = width * 0.08f
         val beamWidth = width - (beamInset * 2f)
 
@@ -178,9 +163,6 @@ fun Modifier.buttonUnderglow(
     }
 }
 
-/**
- * Subtle interactive island control button/chip modifier.
- */
 fun Modifier.subtleIslandControl(
     shape: Shape = RoundedCornerShape(8.dp),
     isDarkMode: Boolean = false,
@@ -208,9 +190,6 @@ fun Modifier.subtleIslandControl(
         .border(1.dp, strokeColor, shape)
 }
 
-/**
- * Aesthetic rounded checkbox matching the Islands design system.
- */
 @Composable
 fun IslandRoundedCheckbox(
     checked: Boolean,
@@ -272,9 +251,6 @@ fun IslandRoundedCheckbox(
     }
 }
 
-/**
- * Luminous underglow action button for Update actions.
- */
 @Composable
 fun UpdateUnderglowButton(
     text: String = "Update",

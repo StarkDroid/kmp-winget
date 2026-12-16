@@ -49,9 +49,6 @@ object WindowsNativeBridge {
     val isWindows11OrGreater: Boolean
         get() = windowsBuildNumber >= 22000
 
-    /**
-     * Checks if the Windows system is currently in Dark Mode.
-     */
     fun isSystemInDarkMode(): Boolean {
         if (!isWindows) return false
         return try {
@@ -66,9 +63,6 @@ object WindowsNativeBridge {
         }
     }
 
-    /**
-     * Gets HWND pointer for an AWT Window.
-     */
     fun getHWND(window: Window): HWND? {
         if (!isWindows || !window.isDisplayable) return null
         return try {
@@ -83,9 +77,6 @@ object WindowsNativeBridge {
         }
     }
 
-    /**
-     * Applies Windows title bar theme matching the active dark/light mode.
-     */
     fun applyTheme(window: Window, isDarkMode: Boolean = true): Boolean {
         if (!isWindows) return false
         val hwnd = getHWND(window) ?: return false
@@ -109,7 +100,6 @@ object WindowsNativeBridge {
                     4
                 )
             } catch (_: Throwable) {
-                // Non-critical DWM caption theming failure
             }
         }
         return darkResult

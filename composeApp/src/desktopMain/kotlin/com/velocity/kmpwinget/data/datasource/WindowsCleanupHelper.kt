@@ -15,13 +15,6 @@ import kotlinx.serialization.json.longOrNull
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 
-/**
- * Cleanup scanner backed by the Rust helper.
- *
- * The helper streams newline-delimited JSON events so progress and partial results
- * never block the UI thread. If the helper is unavailable, callers fall back to the
- * in-process scanner.
- */
 object WindowsCleanupHelper {
 
     suspend fun scanLeftoverAppData(

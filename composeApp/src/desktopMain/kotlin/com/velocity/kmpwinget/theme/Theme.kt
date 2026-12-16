@@ -23,14 +23,6 @@ object ThemeState {
     }
 }
 
-/**
- * Scales the whole UI on large displays so text, icons, spacing, and controls
- * keep their intended proportions instead of shrinking into a corner.
- *
- * The ramp is deliberately bounded: it never shrinks below 1.0x (the layout is
- * already tuned for the 720dp minimum window) and never grows past 1.15x, so
- * large monitors stay readable without turning the UI into a billboard.
- */
 private const val MIN_UI_SCALE = 1.0f
 private const val MAX_UI_SCALE = 1.15f
 private const val SCALE_RAMP_START_DP = 1000f
@@ -60,10 +52,6 @@ fun AppTheme(
     }
 }
 
-/**
- * Entry-point theme that applies density-based scaling for the full window.
- * Use this at the root of the app shell; [AppTheme] stays unscaled for previews.
- */
 @Composable
 fun ResponsiveAppTheme(
     isDarkTheme: Boolean = ThemeState.isDarkMode.value,

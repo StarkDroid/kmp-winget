@@ -24,9 +24,6 @@ enum class PackageSource(val displayName: String) {
     }
 }
 
-/**
- * Domain entity representing an installed or upgradable software package.
- */
 data class Package(
     val id: String,
     val name: String,
@@ -41,7 +38,8 @@ data class Package(
     val iconPath: String? = null,
     val uninstallString: String? = null,
     val quietUninstallString: String? = null,
-    val installLocation: String? = null
+    val installLocation: String? = null,
+    val updatePlan: PackageUpdatePlan? = null
 ) {
     val hasUpdate: Boolean
         get() {

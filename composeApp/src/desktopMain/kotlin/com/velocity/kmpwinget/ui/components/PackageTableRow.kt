@@ -58,7 +58,7 @@ fun PackageTableRow(
     }
 
     val initial = pkg.name.firstOrNull()?.uppercaseChar()?.toString() ?: "P"
-    val avatarGradient = getAvatarGradient()
+    val avatarGradient = remember { getAvatarGradient() }
 
     val rowBg = when {
         isSelected -> if (isDarkMode) AppColors.rowSelectedDark else AppColors.rowSelectedLight
@@ -88,7 +88,6 @@ fun PackageTableRow(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Multi-Select Checkbox
             if (isMultiSelectMode) {
                 IslandRoundedCheckbox(
                     checked = isSelected,
@@ -98,7 +97,6 @@ fun PackageTableRow(
                 )
             }
 
-            // Real App Icon or Initial Avatar
             Box(
                 modifier = Modifier
                     .size(36.dp)
@@ -108,9 +106,10 @@ fun PackageTableRow(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (appIcon != null) {
+                val icon = appIcon
+                if (icon != null) {
                     Image(
-                        bitmap = appIcon!!,
+                        bitmap = icon,
                         contentDescription = pkg.name,
                         modifier = Modifier.size(32.dp)
                     )
@@ -128,9 +127,7 @@ fun PackageTableRow(
 
             Spacer(Modifier.width(12.dp))
 
-            // Main Details: Title on Top, Tags on Line 2
             Column(modifier = Modifier.weight(1f)) {
-                // Line 1: Clean App Title
                 Text(
                     text = pkg.name,
                     style = MaterialTheme.typography.bodyMedium.copy(
@@ -143,7 +140,6 @@ fun PackageTableRow(
 
                 Spacer(Modifier.height(4.dp))
 
-                // Line 2: Publisher Name & Tags
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -168,10 +164,8 @@ fun PackageTableRow(
                         )
                     }
 
-                    // Source label
                     SourceBadge(source = pkg.source)
 
-                    // Update indicator
                     if (pkg.hasUpdate) {
                         Text(
                             text = "Update ready",
@@ -208,7 +202,6 @@ fun PackageTableRow(
 
             Spacer(Modifier.width(12.dp))
 
-            // Version Information Column
             Column(
                 horizontalAlignment = Alignment.End,
                 modifier = Modifier.padding(end = 12.dp)
@@ -251,7 +244,6 @@ fun PackageTableRow(
                 }
             }
 
-            // Row Action Buttons
             if (!isMultiSelectMode) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

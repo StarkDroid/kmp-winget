@@ -4,7 +4,6 @@ export async function copyText(text) {
 			await navigator.clipboard.writeText(text);
 			return true;
 		} catch (error) {
-			/* Fall through to the selection-based fallback. */
 		}
 	}
 

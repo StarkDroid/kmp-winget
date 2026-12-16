@@ -88,7 +88,6 @@ fun BackgroundQueueIsland(
                 .padding(14.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Header Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -148,7 +147,6 @@ fun BackgroundQueueIsland(
                         }
                     }
 
-                    // Expand / Collapse Drawer Toggle
                     Box(
                         modifier = Modifier
                             .subtleIslandControl(shape = RoundedCornerShape(6.dp), isDarkMode = isDarkMode)
@@ -165,7 +163,6 @@ fun BackgroundQueueIsland(
 
                     Spacer(Modifier.width(6.dp))
 
-                    // Dismiss Button (when complete or user closes)
                     Box(
                         modifier = Modifier
                             .subtleIslandControl(shape = RoundedCornerShape(6.dp), isDarkMode = isDarkMode)
@@ -181,7 +178,6 @@ fun BackgroundQueueIsland(
                     }
                 }
 
-                // Overall Queue Progress Bar
                 LinearProgressIndicator(
                     progress = { queueState.overallProgress },
                     modifier = Modifier
@@ -192,7 +188,6 @@ fun BackgroundQueueIsland(
                     trackColor = if (isDarkMode) Color(0x22FFFFFF) else Color(0x14000000)
                 )
 
-                // Expanded Task List & Live Logs
                 AnimatedVisibility(visible = queueState.isExpanded) {
                     Column(
                         modifier = Modifier
@@ -220,7 +215,6 @@ fun BackgroundQueueIsland(
                             }
                         }
 
-                        // Active Task Live Log
                         if (activeTask != null && activeTask.logs.isNotBlank()) {
                             Text(
                                 text = "Live Terminal Output",
