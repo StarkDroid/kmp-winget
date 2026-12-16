@@ -87,19 +87,21 @@
 />
 
 <p>
-	If a local package has a matched WinGet identifier, the app first tries
-	<code>winget upgrade --id</code>. When the vendor only supports a fresh installer, it falls
-	back to <code>winget install --id</code> so an in-place upgrade can still complete.
+	Before an update is shown, the app prepares one concrete update method for each package:
+	Scoop-managed installs prepare <code>scoop update</code>; exact WinGet and Store identities
+	prepare a WinGet upgrade; confidently matched local packages prepare
+	<code>winget install --id &lt;id&gt; --exact</code>; and unmatched local packages prepare the
+	registered vendor installer, or an interactive WinGet install by name when no vendor installer
+	exists. This preparation also checks the catalogue display name against the local product name,
+	so an identifier that points to a different product variant is never executed — such a package
+	uses its vendor installer instead.
 </p>
 <p>
-	Every update is verified afterwards against the installed version. Vendor installers
-	sometimes exit successfully without changing anything — for example, name-similar products
-	built for other environments. When the version did not move, the app escalates instead of
-	claiming success: it retries interactively (so you can drive the vendor wizard yourself) and
-	only reports success once the new version is actually installed. The update source is chosen
-	per package: exact WinGet/Store identities use WinGet, Scoop-managed installs use
-	<code>scoop update</code>, and local packages fall back to the vendor installer registered on
-	the machine.
+	Clicking <strong>Update</strong> runs only the prepared method, with no extra source probing,
+	validation or retry loop at click time. Every update is still verified afterwards against the
+	installed version. Vendor installers sometimes exit successfully without changing anything; when
+	the version did not move, the app reports an honest error naming the prepared method and the
+	version still installed instead of claiming success.
 </p>
 
 <h2 id="local-apps">Local and non-WinGet apps</h2>

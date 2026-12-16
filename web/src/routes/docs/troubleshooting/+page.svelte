@@ -44,7 +44,7 @@
 	<li>Open the log drawer and read the last lines. WinGet reports the failing source and reason.</li>
 	<li>Run the same package manually to confirm: <code>winget upgrade --id &lt;id&gt; -e</code>.</li>
 	<li>Accept source agreements with <code>winget source update</code>.</li>
-	<li>For local apps with a matched identifier, the app falls back to <code>winget install --id</code>. If both fail, the vendor installer may need a manual run.</li>
+	<li>For local apps with a confident match, the prepared method is <code>winget install --id</code>; if it fails, the vendor installer may need a manual run. Refresh the package list after fixing WinGet sources so the prepared method is rebuilt.</li>
 </ol>
 <p>
 	A package that constantly shows the same update usually has a version string the comparator
