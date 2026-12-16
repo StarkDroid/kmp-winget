@@ -1,13 +1,9 @@
 package com.velocity.kmpwinget.platform
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import java.nio.charset.StandardCharsets
+import com.velocity.kmpwinget.data.datasource.ProcessRunner
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
-import kotlin.coroutines.coroutineContext
 
 object WindowsHelper {
 
@@ -21,27 +17,18 @@ object WindowsHelper {
     suspend fun run(
         arguments: List<String>,
         onLine: (String) -> Unit
-    ): Int = withContext(Dispatchers.IO) {
+    ): Int {
         val path = executable
             ?: error("The kmpwinget helper executable was not found. Build tools/kmpwinget-helper first.")
-
-        val process = ProcessBuilder(listOf(path.toString()) + arguments)
-            .redirectErrorStream(true)
-            .start()
-
-        try {
-            process.inputStream.bufferedReader(StandardCharsets.UTF_8).useLines { lines ->
-                lines.forEach { line ->
-                    coroutineContext.ensureActive()
-                    if (line.isNotBlank()) onLine(line)
-                }
+        val result = ProcessRunner.runStreaming(
+            command = listOf(path.toString()) + arguments,
+            timeoutMs = ProcessRunner.INSTALL_TIMEOUT_MS,
+            waitForProcessTree = true,
+            onLine = { line ->
+                if (line.isNotBlank()) onLine(line)
             }
-            process.waitFor()
-        } finally {
-            if (process.isAlive) {
-                process.destroyForcibly()
-            }
-        }
+        )
+        return result.exitCode ?: -1
     }
 
     private fun resolveExecutable(): Path? {

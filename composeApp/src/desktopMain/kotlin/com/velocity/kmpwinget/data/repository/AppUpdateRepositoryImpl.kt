@@ -3,6 +3,7 @@ package com.velocity.kmpwinget.data.repository
 import com.velocity.kmpwinget.domain.model.AppUpdateInfo
 import com.velocity.kmpwinget.domain.repository.IAppUpdateRepository
 import com.velocity.kmpwinget.domain.service.VersionComparator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -103,6 +104,8 @@ class AppUpdateRepositoryImpl : IAppUpdateRepository {
                 publishedAt = release["published_at"]?.jsonPrimitive?.contentOrNull,
                 isUpdateAvailable = isUpdateAvailable
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppUpdateInfo(
                 currentVersion = currentVersion,
@@ -170,6 +173,8 @@ class AppUpdateRepositoryImpl : IAppUpdateRepository {
                 else -> ProcessBuilder(file.toAbsolutePath().toString()).start()
             }
             true
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             false
         }

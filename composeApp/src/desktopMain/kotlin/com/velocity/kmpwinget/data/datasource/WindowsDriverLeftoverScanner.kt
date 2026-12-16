@@ -10,6 +10,7 @@ import com.velocity.kmpwinget.domain.model.DriverCleanupTarget
 import com.velocity.kmpwinget.domain.model.DriverPackage
 import com.velocity.kmpwinget.domain.model.RegistryCleanupTarget
 import com.velocity.kmpwinget.platform.WindowsNativeBridge
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -422,13 +423,16 @@ object WindowsDriverLeftoverScanner {
     private fun systemRoot(): String =
         System.getenv("SystemRoot")?.takeIf { it.isNotBlank() } ?: "C:\\Windows"
 
-    internal fun runPnPUtil(vararg arguments: String): String? = try {
-        val process = ProcessBuilder(listOf("pnputil.exe") + arguments)
-            .redirectErrorStream(true)
-            .start()
-        val output = process.inputStream.bufferedReader(Charset.defaultCharset()).use { it.readText() }
-        process.waitFor()
-        if (process.exitValue() == 0) output else null
+    internal suspend fun runPnPUtil(vararg arguments: String): String? = try {
+        val result = ProcessRunner.runCapture(
+            command = listOf("pnputil.exe") + arguments,
+            timeoutMs = 60_000L,
+            charset = Charset.defaultCharset(),
+            waitForProcessTree = false
+        )
+        if (result.isSuccess) result.output else null
+    } catch (e: CancellationException) {
+        throw e
     } catch (_: Throwable) {
         null
     }

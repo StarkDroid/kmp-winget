@@ -9,10 +9,12 @@ import com.velocity.kmpwinget.domain.model.CleanupSafety
 import com.velocity.kmpwinget.domain.model.CleanupScanProgress
 import com.velocity.kmpwinget.domain.model.RegistryCleanupTarget
 import com.velocity.kmpwinget.platform.WindowsNativeBridge
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.charset.Charset
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -388,15 +390,21 @@ object WindowsRegistryCleaner {
         false
     }
 
-    private fun exportKey(target: RegistryCleanupTarget, file: File): Boolean {
+    private suspend fun exportKey(target: RegistryCleanupTarget, file: File): Boolean {
         return try {
-            val process = ProcessBuilder(
-                "reg.exe", "export",
-                "${target.hive}\\${target.keyPath}",
-                file.absolutePath, "/y"
-            ).redirectErrorStream(true).start()
-            process.inputStream.bufferedReader().use { it.readText() }
-            process.waitFor() == 0 && file.isFile && file.length() > 0L
+            val result = ProcessRunner.runCapture(
+                command = listOf(
+                    "reg.exe", "export",
+                    "${target.hive}\\${target.keyPath}",
+                    file.absolutePath, "/y"
+                ),
+                timeoutMs = 60_000L,
+                charset = Charset.defaultCharset(),
+                waitForProcessTree = false
+            )
+            result.isSuccess && file.isFile && file.length() > 0L
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             false
         }

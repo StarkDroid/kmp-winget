@@ -1,5 +1,6 @@
 package com.velocity.kmpwinget.data.repository
 
+import com.velocity.kmpwinget.data.datasource.ProcessRunner
 import com.velocity.kmpwinget.data.datasource.WindowsDriverStoreScanner
 import com.velocity.kmpwinget.data.datasource.WindowsUpdateDriver
 import com.velocity.kmpwinget.data.datasource.WindowsUpdateDriverScanner
@@ -9,13 +10,13 @@ import com.velocity.kmpwinget.domain.model.OperationResult
 import com.velocity.kmpwinget.domain.repository.IDriverRepository
 import com.velocity.kmpwinget.domain.service.VersionComparator
 import com.velocity.kmpwinget.platform.WindowsDriverUpdateInstaller
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.nio.charset.Charset
 
 class DriverRepositoryImpl : IDriverRepository {
@@ -73,8 +74,8 @@ class DriverRepositoryImpl : IDriverRepository {
         resolved
     }
 
-    override suspend fun updateDriver(driver: DriverPackage): Flow<OperationResult> = flow {
-        emit(
+    override suspend fun updateDriver(driver: DriverPackage): Flow<OperationResult> = channelFlow {
+        send(
             OperationResult.Loading(
                 title = "Checking for Driver Updates",
                 message = "Searching Windows Update for ${driver.displayName}...",
@@ -95,14 +96,14 @@ class DriverRepositoryImpl : IDriverRepository {
         } else {
             val search = WindowsUpdateDriverScanner.searchDriverUpdatesResult()
             if (!search.isSuccess) {
-                emit(
+                send(
                     OperationResult.Error(
                         message = "Could not check for driver updates.",
                         details = search.error,
                         logOutput = search.error.orEmpty()
                     )
                 )
-                return@flow
+                return@channelFlow
             }
 
             cachedUpdates = search.updates
@@ -111,28 +112,28 @@ class DriverRepositoryImpl : IDriverRepository {
         }
 
         if (update == null) {
-            emit(
+            send(
                 OperationResult.Success(
                     message = "No driver update available for ${driver.displayName}.",
                     details = "Windows Update reports that the installed version " +
                         "${driver.driverVersion.ifBlank { "of this driver" }} is current."
                 )
             )
-            return@flow
+            return@channelFlow
         }
 
         if (!driver.hasUpdate) {
-            emit(
+            send(
                 OperationResult.Success(
                     message = "Driver update found for ${driver.displayName}.",
                     details = "Windows Update offers version ${update.version ?: "newer"}. " +
                         "The driver list will refresh so you can install it with Update Driver."
                 )
             )
-            return@flow
+            return@channelFlow
         }
 
-        emit(
+        send(
             OperationResult.Loading(
                 title = "Installing Driver Update",
                 message = "Downloading ${update.title.ifBlank { driver.displayName }}...",
@@ -144,7 +145,7 @@ class DriverRepositoryImpl : IDriverRepository {
         if (result.success) {
             cachedUpdates = emptyList()
             lastUpdateSearchAt = 0L
-            emit(
+            send(
                 OperationResult.Success(
                     message = result.message,
                     details = buildString {
@@ -157,7 +158,7 @@ class DriverRepositoryImpl : IDriverRepository {
                 )
             )
         } else {
-            emit(
+            send(
                 OperationResult.Error(
                     message = result.message,
                     details = result.details,
@@ -167,8 +168,8 @@ class DriverRepositoryImpl : IDriverRepository {
         }
     }.flowOn(Dispatchers.IO)
 
-    override suspend fun deleteDriver(driver: DriverPackage): Flow<OperationResult> = flow {
-        emit(
+    override suspend fun deleteDriver(driver: DriverPackage): Flow<OperationResult> = channelFlow {
+        send(
             OperationResult.Loading(
                 title = "Deleting Driver Package",
                 message = "Uninstalling ${driver.publishedName} (${driver.displayName}) from the Windows Driver Store...",
@@ -178,50 +179,58 @@ class DriverRepositoryImpl : IDriverRepository {
 
         val logOutput = StringBuilder()
         try {
-            val process = ProcessBuilder("pnputil.exe", "/delete-driver", driver.publishedName, "/uninstall")
-                .redirectErrorStream(true)
-                .start()
+            val result = ProcessRunner.runStreaming(
+                command = listOf("pnputil.exe", "/delete-driver", driver.publishedName, "/uninstall"),
+                timeoutMs = 5 * 60 * 1000L,
+                waitForProcessTree = true,
+                charset = Charset.defaultCharset(),
+                onLine = { line ->
+                    if (line.isNotBlank()) {
+                        logOutput.appendLine(line)
+                        send(
+                            OperationResult.Loading(
+                                title = "Deleting Driver Package",
+                                message = line.take(80),
+                                currentProgress = 0.6f,
+                                logOutput = logOutput.toString()
+                            )
+                        )
+                    }
+                }
+            )
 
-            BufferedReader(InputStreamReader(process.inputStream, Charset.defaultCharset())).use { reader ->
-                var line: String?
-                while (reader.readLine().also { line = it } != null) {
-                    val outputLine = line ?: continue
-                    if (outputLine.isBlank()) continue
-                    logOutput.appendLine(outputLine)
-                    emit(
-                        OperationResult.Loading(
-                            title = "Deleting Driver Package",
-                            message = outputLine.take(80),
-                            currentProgress = 0.6f,
-                            logOutput = logOutput.toString()
+            val finalLog = logOutput.toString()
+            when {
+                result.timedOut -> send(
+                    OperationResult.Error(
+                        message = "Deleting driver package ${driver.publishedName} timed out",
+                        details = "The driver removal process exceeded the time limit and was stopped.",
+                        logOutput = finalLog
+                    )
+                )
+                result.exitCode == 0 -> {
+                    cachedDrivers = cachedDrivers.filterNot {
+                        it.publishedName.equals(driver.publishedName, ignoreCase = true)
+                    }
+                    send(
+                        OperationResult.Success(
+                            message = "Driver package ${driver.publishedName} successfully deleted and uninstalled.",
+                            logOutput = finalLog
                         )
                     )
                 }
-            }
-            process.waitFor()
-
-            val finalLog = logOutput.toString()
-            if (process.exitValue() == 0) {
-                cachedDrivers = cachedDrivers.filterNot {
-                    it.publishedName.equals(driver.publishedName, ignoreCase = true)
-                }
-                emit(
-                    OperationResult.Success(
-                        message = "Driver package ${driver.publishedName} successfully deleted and uninstalled.",
-                        logOutput = finalLog
-                    )
-                )
-            } else {
-                emit(
+                else -> send(
                     OperationResult.Error(
                         message = "Failed to delete driver package ${driver.publishedName}",
-                        details = "This operation requires administrator privileges.",
+                        details = "This operation requires administrator privileges (exit code ${result.exitCode}).",
                         logOutput = finalLog
                     )
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            emit(
+            send(
                 OperationResult.Error(
                     message = "Error deleting driver: ${e.message}",
                     logOutput = logOutput.toString()
@@ -232,20 +241,24 @@ class DriverRepositoryImpl : IDriverRepository {
 
     override suspend fun scanPnpDevices(): OperationResult = withContext(Dispatchers.IO) {
         try {
-            val process = ProcessBuilder("pnputil.exe", "/scan-devices")
-                .redirectErrorStream(true)
-                .start()
-            val output = process.inputStream.bufferedReader(Charset.defaultCharset()).use { it.readText() }
-            process.waitFor()
+            val result = ProcessRunner.runCapture(
+                command = listOf("pnputil.exe", "/scan-devices"),
+                timeoutMs = 60_000L,
+                charset = Charset.defaultCharset(),
+                waitForProcessTree = true
+            )
 
-            if (process.exitValue() == 0) {
+            if (result.isSuccess) {
                 OperationResult.Success("Windows Plug and Play device scan completed successfully.")
             } else {
                 OperationResult.Error(
                     message = "Windows Plug and Play device scan failed.",
-                    details = output.lines().filter { it.isNotBlank() }.takeLast(4).joinToString("\n")
+                    details = result.output.lines().filter { it.isNotBlank() }.takeLast(4).joinToString("\n")
+                        .ifBlank { if (result.timedOut) "The scan timed out." else null }
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             OperationResult.Error("Device scan failed: ${e.message}")
         }

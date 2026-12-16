@@ -4,6 +4,7 @@ import com.velocity.kmpwinget.domain.model.CleanupCategory
 import com.velocity.kmpwinget.domain.model.CleanupItem
 import com.velocity.kmpwinget.domain.model.CleanupSafety
 import com.velocity.kmpwinget.domain.model.DriverCleanupTarget
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -105,13 +106,16 @@ object WindowsDriverCleaner {
 
     private data class PnpUtilResult(val exitCode: Int, val output: String)
 
-    private fun runPnPUtil(vararg arguments: String): PnpUtilResult = try {
-        val process = ProcessBuilder(listOf("pnputil.exe") + arguments)
-            .redirectErrorStream(true)
-            .start()
-        val output = process.inputStream.bufferedReader(Charset.defaultCharset()).use { it.readText() }
-        process.waitFor()
-        PnpUtilResult(process.exitValue(), output)
+    private suspend fun runPnPUtil(vararg arguments: String): PnpUtilResult = try {
+        val result = ProcessRunner.runCapture(
+            command = listOf("pnputil.exe") + arguments,
+            timeoutMs = 2 * 60 * 1000L,
+            charset = Charset.defaultCharset(),
+            waitForProcessTree = true
+        )
+        PnpUtilResult(result.exitCode ?: -1, result.output)
+    } catch (e: CancellationException) {
+        throw e
     } catch (error: Exception) {
         PnpUtilResult(-1, error.message.orEmpty())
     }

@@ -4,7 +4,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
@@ -104,9 +103,10 @@ object ProcessRunner {
         val stdout = StringBuilder()
         val stderr = StringBuilder()
         val lineQueue = LinkedBlockingQueue<String>()
+        val readerThreads = mutableListOf<Thread>()
 
         fun startReader(reader: BufferedReader, target: StringBuilder, streamLines: Boolean) {
-            Thread {
+            val thread = Thread {
                 try {
                     while (true) {
                         val line = reader.readLine() ?: break
@@ -118,6 +118,13 @@ object ProcessRunner {
             }.apply {
                 isDaemon = true
                 start()
+            }
+            readerThreads += thread
+        }
+
+        fun joinReaders() {
+            readerThreads.forEach { thread ->
+                runCatching { thread.join(2000L) }
             }
         }
 
@@ -137,6 +144,7 @@ object ProcessRunner {
             if (onLine == null) return
             while (true) {
                 val line = lineQueue.poll(STREAM_POLL_MS, TimeUnit.MILLISECONDS) ?: break
+                if (!currentCoroutineContext().isActive) throw CancellationException()
                 if (line.isNotBlank()) onLine(line)
             }
         }
@@ -168,10 +176,13 @@ object ProcessRunner {
                 }
             }
 
+            joinReaders()
+
             if (onLine != null) {
                 val drainDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
                 while (System.nanoTime() < drainDeadline) {
                     val line = lineQueue.poll(STREAM_POLL_MS, TimeUnit.MILLISECONDS) ?: break
+                    if (!currentCoroutineContext().isActive) throw CancellationException()
                     if (line.isNotBlank()) onLine(line)
                 }
             }
