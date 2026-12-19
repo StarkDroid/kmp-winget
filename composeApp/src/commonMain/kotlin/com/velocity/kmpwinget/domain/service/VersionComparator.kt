@@ -1,14 +1,7 @@
 package com.velocity.kmpwinget.domain.service
 
-/**
- * Robust semantic and numerical version comparator for Windows software packages.
- * Compares multi-part versions (e.g., 2024.2 vs 2026.1.4.7, 24.09 vs 26.03, 1.18.2 vs 1.14.0.0).
- */
 object VersionComparator {
 
-    /**
-     * Checks if [available] version is strictly newer than [current] installed version.
-     */
     fun isNewer(current: String?, available: String?): Boolean {
         if (available.isNullOrBlank() || current.isNullOrBlank()) return false
 
@@ -25,12 +18,6 @@ object VersionComparator {
         }
     }
 
-    /**
-     * Compares two version strings. Returns:
-     *  > 0 if v1 > v2
-     *  < 0 if v1 < v2
-     *  = 0 if v1 == v2
-     */
     fun compare(v1: String, v2: String): Int {
         val s1 = sanitize(v1)
         val s2 = sanitize(v2)
@@ -55,7 +42,7 @@ object VersionComparator {
             .replace(Regex("^v(er(sion)?)?\\.?\\s*", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\s*winget\\b", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\s*msstore\\b", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("\\s*\\(.*?\\)"), "") // remove (x64), (x86) etc
+            .replace(Regex("\\s*\\(.*?\\)"), "")
             .trim()
     }
 

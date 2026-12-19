@@ -8,12 +8,12 @@
 
 <p>
 	Cleanup finds space that uninstalled programs left behind: leftover app data, empty folder
-	chains and broken registry references. It is deliberately conservative: every candidate is
-	scored, nothing is preselected, and file items go to the Recycle Bin instead of being deleted
-	outright.
+	chains, broken registry references and orphaned drivers. It is deliberately conservative:
+	every candidate is scored, nothing is preselected, and file items go to the Recycle Bin
+	instead of being deleted outright.
 </p>
 
-<h2 id="modes">Three scan modes</h2>
+<h2 id="modes">Four scan modes</h2>
 <h3>Leftover app data</h3>
 <p>
 	Compares app-data roots against the names and publishers of the software you still have
@@ -56,6 +56,27 @@
 	shows which items could not be removed.
 </p>
 
+<h3>Leftover drivers</h3>
+<p>
+	Looks for driver packages in the Windows Driver Store whose provider matches no installed
+	application, and for driver services that point to a <code>.sys</code> file that no longer
+	exists. Microsoft and inbox drivers are skipped, as are packages still bound to connected
+	real hardware.
+</p>
+<ul>
+	<li><strong>Active virtual devices</strong> (for example a leftover audio cable registered under <code>ROOT\</code>) are tagged <strong>In use</strong>; removing them strips the device first.</li>
+	<li><strong>Disconnected devices or recently added packages</strong> are tagged <strong>Recently used</strong> and need a review.</li>
+	<li><strong>Old packages with no device instance</strong> are tagged <strong>Safe</strong>.</li>
+</ul>
+<p>
+	Unlike file cleanup, a driver package cannot go to the Recycle Bin. Removal runs through
+	Windows PnP: bound device instances are removed first, then the package is deleted from the
+	Driver Store with <code>pnputil</code>. Driver service keys that still referenced the package
+	are exported to a <code>.reg</code> backup first, and stale driver services go through the
+	same backup-then-remove path as registry cleaning. Administrator rights are required, and
+	failures are reported per item.
+</p>
+
 <h2 id="scan">Run a scan</h2>
 <ol>
 	<li>Open the <strong>Cleanup</strong> tab.</li>
@@ -95,17 +116,18 @@
 	<li>Changing the mode or drive clears the tag filter so the list cannot mislead you.</li>
 </ul>
 <p>
-	The confirmation dialog lists exactly what will move and how large it is. On confirm, items are
-	moved to the Recycle Bin through the shell API and a result report shows what succeeded and
-	what was skipped.
+	The confirmation dialog lists exactly what will move and how large it is. On confirm, file
+	items are moved to the Recycle Bin through the shell API, driver items are removed through
+	Windows PnP, and a result report shows what succeeded and what was skipped.
 </p>
 
 <div class="callout">
 	<Icon name="info" size={16} />
 	<div>
 		<strong>Recoverable on purpose</strong>
-		Nothing is deleted permanently. File items can be restored from the Recycle Bin, and
-		registry entries from their <code>.reg</code> backups.
+		File items can be restored from the Recycle Bin and registry entries from their
+		<code>.reg</code> backups. Driver packages cannot be restored, so reinstall the vendor
+		driver package if the hardware is connected again later.
 	</div>
 </div>
 

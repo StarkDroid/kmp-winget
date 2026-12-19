@@ -1,21 +1,18 @@
 name: Publish Package Manifests
 
 on:
-  # Called by the release workflow after the GitHub release and its assets exist.
   workflow_call:
     inputs:
       version:
         description: 'Release tag to publish (for example 2.3.0)'
         required: true
         type: string
-  # Manual backfill for an existing release.
   workflow_dispatch:
     inputs:
       version:
         description: 'Release tag to publish (for example 2.3.0)'
         required: true
         type: string
-  # Fallback for releases published outside the release workflow.
   release:
     types: [published]
 
@@ -32,7 +29,6 @@ env:
 jobs:
   winget:
     name: Submit WinGet update
-    # komac (wingetcreate's successor) is a Windows tool, so this job needs Windows.
     runs-on: windows-latest
     steps:
       - name: Check package exists upstream
@@ -52,7 +48,6 @@ jobs:
 
       - name: Submit to microsoft/winget-pkgs
         if: steps.check.outputs.exists == 'true'
-        # v2 — pinned for reproducible workflow execution.
         uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54
         with:
           identifier: Trishiraj.KMPWinGet

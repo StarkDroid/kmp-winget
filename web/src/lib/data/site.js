@@ -1,7 +1,3 @@
-/**
- * Single source for product metadata, links and the current version.
- * The version is also refreshed in the browser from the latest GitHub release.
- */
 export const SITE = {
 	name: 'KMP WinGet Package Manager',
 	shortName: 'KMP WinGet',

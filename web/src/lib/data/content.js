@@ -41,7 +41,7 @@ export const features = [
 		size: 'cleanup',
 		kicker: 'Cleanup',
 		title: 'Cleanup with a safety net',
-		body: 'Leftover app-data folders, empty folder chains and broken registry references are scored before you see them. Nothing is deleted permanently — files go to the Recycle Bin and registry entries are backed up first.',
+		body: 'Leftover app-data folders, empty folder chains, broken registry references and orphaned drivers are scored before you see them. Nothing is deleted permanently — files go to the Recycle Bin, registry entries are backed up first, and driver packages are removed through Windows PnP.',
 		href: '/docs/cleanup/',
 		demo: 'safety'
 	},

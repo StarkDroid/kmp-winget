@@ -17,11 +17,6 @@ data class DriverUpdateInstallResult(
     val logOutput: String = ""
 )
 
-/**
- * Downloads and installs a specific Windows Update driver package through the
- * Rust helper. The helper performs the WUA COM calls and self-elevates with the
- * standard Windows UAC prompt when administrator rights are required.
- */
 object WindowsDriverUpdateInstaller {
 
     suspend fun install(update: WindowsUpdateDriver): DriverUpdateInstallResult =

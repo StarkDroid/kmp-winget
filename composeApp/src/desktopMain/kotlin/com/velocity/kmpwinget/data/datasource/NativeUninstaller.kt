@@ -7,17 +7,7 @@ import com.velocity.kmpwinget.platform.WindowsFileActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.TimeUnit
 
-/**
- * Runs the uninstall command registered in Windows Add/Remove Programs and, as a
- * last resort, removes the orphaned uninstall entry and install folder.
- *
- * This is what lets the app uninstall local packages that WinGet cannot resolve,
- * such as store-less games and vendor installers. Every destructive step is only
- * reached after the user explicitly opts into the force-remove fallback, and file
- * deletions are moved to the Recycle Bin.
- */
 object NativeUninstaller {
 
     data class Result(
@@ -36,9 +26,14 @@ object NativeUninstaller {
         "c:\\programdata", "c:\\windows", "c:\\users"
     )
 
-    suspend fun uninstall(pkg: Package): Result = withContext(Dispatchers.IO) {
+    suspend fun uninstall(pkg: Package, interactive: Boolean = false): Result = withContext(Dispatchers.IO) {
         val quietCommand = pkg.quietUninstallString?.trim().orEmpty()
-        val rawCommand = quietCommand.ifBlank { pkg.uninstallString?.trim().orEmpty() }
+        val regularCommand = pkg.uninstallString?.trim().orEmpty()
+        val rawCommand = if (interactive) {
+            regularCommand.ifBlank { quietCommand }
+        } else {
+            quietCommand.ifBlank { regularCommand }
+        }
 
         if (rawCommand.isBlank()) {
             return@withContext Result(
@@ -48,7 +43,7 @@ object NativeUninstaller {
             )
         }
 
-        val command = prepareCommand(rawCommand, preferQuiet = quietCommand.isNotBlank())
+        val command = prepareCommand(rawCommand, interactive = interactive)
         if (command.isEmpty()) {
             return@withContext Result(
                 success = false,
@@ -61,40 +56,27 @@ object NativeUninstaller {
         log.appendLine("Command: ${command.joinToString(" ")}")
 
         try {
-            val process = ProcessBuilder(command)
-                .redirectErrorStream(true)
-                .start()
+            val result = ProcessRunner.runStreaming(
+                command = command,
+                timeoutMs = if (interactive) {
+                    ProcessRunner.INSTALL_TIMEOUT_MS
+                } else {
+                    15 * 60 * 1000L
+                },
+                waitForProcessTree = true,
+                onLine = { line ->
+                    if (log.length < 60_000) log.appendLine(line)
+                }
+            )
 
-            val reader = Thread {
-                try {
-                    process.inputStream.bufferedReader().useLines { lines ->
-                        lines.forEach { line ->
-                            if (line.isNotBlank() && log.length < 60_000) {
-                                log.appendLine(line)
-                            }
-                        }
-                    }
-                } catch (_: Throwable) {}
-            }
-            reader.start()
-
-            val finished = process.waitFor(15, TimeUnit.MINUTES)
-            if (!finished) {
-                process.destroyForcibly()
-                return@withContext Result(
-                    success = false,
-                    attempted = true,
-                    log = log.appendLine("The uninstaller timed out after 15 minutes.").toString()
-                )
+            if (result.timedOut) {
+                log.appendLine("The uninstaller timed out and was stopped.")
+                return@withContext Result(success = false, attempted = true, log = log.toString())
             }
 
-            reader.join(3_000)
-            val exitCode = process.exitValue()
-            val success = exitCode in successExitCodes ||
-                log.contains("successfully", ignoreCase = true)
-
+            val exitCode = result.exitCode ?: -1
             log.appendLine("Exit code: $exitCode")
-            Result(success = success, attempted = true, log = log.toString())
+            Result(success = exitCode in successExitCodes, attempted = true, log = log.toString())
         } catch (e: Exception) {
             Result(
                 success = false,
@@ -158,7 +140,7 @@ object NativeUninstaller {
         Result(success = removedSomething, attempted = true, log = log.toString())
     }
 
-    private fun prepareCommand(raw: String, preferQuiet: Boolean): List<String> {
+    private fun prepareCommand(raw: String, interactive: Boolean): List<String> {
         val parts = splitCommandLine(raw)
         if (parts.isEmpty()) return emptyList()
 
@@ -169,7 +151,6 @@ object NativeUninstaller {
             return listOf(executable) + args
         }
 
-        // MsiExec uninstall strings are often written as /I{GUID}; /X is the uninstall verb.
         args.replaceAll { arg ->
             when {
                 arg.startsWith("/I", ignoreCase = true) -> "/X" + arg.substring(2)
@@ -177,14 +158,16 @@ object NativeUninstaller {
                 else -> arg
             }
         }
-        if (args.none { it.equals("/qn", ignoreCase = true) || it.equals("-qn", ignoreCase = true) }) {
-            args += "/qn"
-        }
-        if (args.none { it.equals("/norestart", ignoreCase = true) || it.equals("-norestart", ignoreCase = true) }) {
-            args += "/norestart"
+
+        if (!interactive) {
+            if (args.none { it.equals("/qn", ignoreCase = true) || it.equals("-qn", ignoreCase = true) }) {
+                args += "/qn"
+            }
+            if (args.none { it.equals("/norestart", ignoreCase = true) || it.equals("-norestart", ignoreCase = true) }) {
+                args += "/norestart"
+            }
         }
 
-        // A quiet command may already carry a UI level; keep the first one.
         return listOf(executable) + args
     }
 

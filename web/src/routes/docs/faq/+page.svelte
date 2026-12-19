@@ -103,6 +103,10 @@
 					a: 'It only flags references whose executable or folder no longer exists (orphaned uninstall entries, dead startup commands, stale SharedDLLs/MuiCache/App Paths entries), backs every entry up to a .reg file first, and waits for your explicit selection. Machine-wide entries may require administrator rights; anything that cannot be backed up is left untouched.'
 				},
 				{
+					q: 'What are leftover drivers?',
+					a: 'Driver packages still in the Windows Driver Store after their app or device is gone, plus driver services pointing at missing .sys files. Microsoft/inbox drivers and packages bound to connected hardware are skipped. Removal goes through Windows PnP (device instance first, then the package), needs administrator rights, and cannot be undone from the Recycle Bin — reinstall the vendor driver if you reconnect the hardware.'
+				},
+				{
 					q: 'What do the safety tags mean?',
 					a: 'Safe means old and unused. Recently used means modified inside the category threshold. In use means a running process references a path inside the item.'
 				},

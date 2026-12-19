@@ -16,6 +16,8 @@
 ---
 
 ## Project Overview & Tech Stack
+- **What this project is**: KMP WinGet Package Manager — a native Windows desktop front end for the real `winget.exe` that also covers what WinGet alone cannot: local EXE/MSI apps from the registry, Windows Update Agent driver updates, safety-scored cleanup (files, registry, leftover drivers) and complete uninstall. One calm window for keeping a Windows 10/11 PC maintained.
+- **Goals / non-goals**: Local-first and private (no accounts, no telemetry, no cloud); verified operations over optimistic ones (an update/uninstall only reports success when the installed state proves it); reversible destruction (Recycle Bin or `.reg` backups). It is deliberately *not* an app store for discovering new packages and *not* a general PC-cleansing suite — use WinGet search for discovery.
 - **Project Type**: Kotlin Multiplatform Desktop Application targeting Windows 10 & 11.
 - **UI Framework**: Compose Multiplatform 1.12.2 (Material 3 / Compose Desktop).
 - **Language & Build**: Kotlin 2.4.21, Gradle 9.9.3 (wrapper).
@@ -27,12 +29,15 @@
 
 ## Architecture & Module Structure
 ```
-composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
+composeApp/src/
+└── (domain/ in commonMain — pure Kotlin; everything else in desktopMain)
+    └── kotlin/com/velocity/kmpwinget/
 ├── core/
 │   ├── BuildConfig.kt                 # App version and build constants
 │   └── Formatting.kt                  # Shared byte-size and date formatting
 ├── data/
 │   ├── datasource/
+│   │   ├── ProcessRunner.kt           # Shared process execution: exit codes, tree completion, kill-on-cancel
 │   │   ├── WinGetExecutor.kt          # Direct WinGet CLI process runner (UTF-8, IO-streaming)
 │   │   ├── WinGetParser.kt            # Positional column and fallback tokenizer for CLI output
 │   │   ├── WindowsRegistryScanner.kt  # JNA Win32 Registry scanner for instant (<30ms) app discovery
@@ -40,6 +45,8 @@ composeApp/src/desktopMain/kotlin/com/velocity/kmpwinget/
 │   │   ├── WindowsUpdateDriverScanner.kt # Windows Update Agent driver search
 │   │   ├── WindowsCleanupScanner.kt   # In-process fallback scanner when the helper is unavailable
 │   │   ├── WindowsRegistryCleaner.kt  # Targeted broken-reference registry scan with .reg backups
+│   │   ├── WindowsDriverLeftoverScanner.kt # Driver Store, device and driver-service leftover scan
+│   │   ├── WindowsDriverCleaner.kt    # Complete driver removal via pnputil with registry backups
 │   │   ├── PackageIconResolver.kt     # Local icon resolution (ARP, shortcuts, WinGet/Scoop dirs)
 │   │   └── WindowsHardwareMonitor.kt  # Live CPU/RAM/network telemetry via Win32 + JNA
 │   └── repository/
@@ -141,17 +148,23 @@ scripts/
 ## Core Invariants & Engineering Best Practices
 
 ### 1. Process Execution & WinGet
-- **Direct CLI Execution**: Always invoke `winget.exe` directly via `ProcessBuilder` (never spawn PowerShell as an intermediary).
-- **Stream I/O Concurrently**: Read stdout and stderr on separate background threads with UTF-8 encoding to prevent process deadlocks.
-- **Safety Flags**: WinGet upgrade and uninstall commands must include `--disable-interactivity --accept-package-agreements --accept-source-agreements --silent`.
+- **Direct CLI Execution**: Always invoke `winget.exe` directly via `ProcessBuilder` (never spawn PowerShell as an intermediary — except Scoop itself, which is a PowerShell app and only ever drives packages Scoop manages).
+- **One Runner**: All external processes go through `ProcessRunner` (`data/datasource/`). It drains stdout/stderr concurrently (UTF-8; pass the console charset for `pnputil`), always returns the real exit code, and on cancellation/timeout kills the whole process tree. Never infer success from output text.
+- **Tree Completion**: Installer/uninstaller launchers often exit while their wizard child keeps running. Mutating operations must wait for the recorded process tree to finish (`waitForProcessTree`) before reporting or starting the next operation.
+- **Safety Flags**: Unattended WinGet upgrade/install/uninstall commands include `--disable-interactivity --accept-package-agreements --accept-source-agreements --silent`. Prepared interactive methods drop `--silent`/`--disable-interactivity` so the vendor wizard can be driven by the user.
+- **Verified Completion**: An upgrade reports success only when the installed version afterwards satisfies the expected version (`isUpgradeVerified`); an uninstall only when the package is verifiably gone (`isPackageRemoved`: ARP entry absent and `winget list` no longer contains the ID). Exit code 0 from an installer is a hint, never proof - vendor installers routinely exit 0 without changing anything.
+- **Prepared Update Method**: Before an update is shown, `PackageUpdatePlanner` prepares one concrete method per package and stores it on `Package.updatePlan`: Scoop-managed installs prepare `scoop update` with the resolved app directory and script; exact WinGet/MSStore identities prepare a WinGet upgrade, unless the catalogue display name fetched with `winget show` is not a confident match for the local product, in which case the prepared vendor installer is used; confidently matched local packages prepare `winget install --id <matchedId> --exact --silent`; unmatched local packages prepare the vendor installer when one exists, otherwise an interactive WinGet install by name. Preparation happens during package loading and local update resolution, never on click.
+- **Prepared Execution Only**: Clicking Update executes only the prepared method from `Package.updatePlan`. Do not probe sources, validate availability, retry alternative sources, or escalate silent to interactive at click time. Post-run verification still determines success/failure; if the method did not verify, report an honest error naming the prepared method and the version that is still installed.
+- **Context-Safe Result Flows**: Mutating repository flows that emit from `operationMutex.withLock` or `ProcessRunner` callbacks must use `channelFlow` with `send`, never `flow` + `flowOn` with `emit` from callbacks (that violates Flow collector context and throws `Flow invariant is violated`).
+- **Sequential Mutating Operations**: Upgrades, uninstalls and batch uninstalls are serialized by one `Mutex` in `PackageRepositoryImpl`. Batch uninstall waits for each package to finish (tree + verification) before starting the next; never parallelize installer processes.
 
 ### 2. Version Verification & Non-WinGet Packages
 - **Source of Truth**: Always use `VersionComparator.isNewer(currentVersion, availableVersion)` to verify that an available version is strictly newer before marking `hasUpdate = true`.
 - **Local Application Resolution**: When an app is detected from the Windows Registry (ARP entry) without WinGet metadata:
   - Query WinGet repository with a sanitized search name.
   - Check version validity with `VersionComparator`.
-  - Attach `matchedWingetId` and `availableVersion`.
-  - When upgrading, execute `winget upgrade --id <matchedId>` with automatic fallback to `winget install --id <matchedId>` for in-place vendor installer upgrades.
+  - Attach `matchedWingetId` and `availableVersion` only on a *confident* match (`isConfidentNameMatch`): normalized name token sets must be equal and version families must agree. Substring matches are rejected — they silently upgrade to different product variants (the desktop "AMD Software" ARP entry must not be treated as "AMD Software: Cloud Edition").
+  - When upgrading, the prepared method comes from `PackageUpdatePlanner` (see §1); it is verified against the installed version afterwards, with no click-time source probing.
 
 ### 3. Driver Updates
 - **Installed Drivers**: Enumerate the Windows Driver Store with `pnputil.exe /enum-drivers`; parse output with the system code page, not UTF-8.
@@ -182,6 +195,7 @@ scripts/
 - **Helper Boundary**: Prefer the Rust helper for WUA and drive-wide cleanup work. It streams NDJSON events, is killed when the coroutine is cancelled, and must never require PowerShell. `WindowsCleanupScanner` is only a fallback for development builds without the helper binary.
 - **Mode Isolation**: `CleanupMode.LEFTOVER_APPDATA` scans app-data roots against installed app/driver tokens; `CleanupMode.EMPTY_FOLDERS` walks only the selected drive and never descends into protected system trees.
 - **Registry Cleaning**: `CleanupMode.REGISTRY_CLEANING` uses `WindowsRegistryCleaner` (JNA) against targeted roots only (Uninstall, Run, SharedDLLs, MuiCache, App Paths) — never a full-hive walk. Flag only references whose executable/folder is verifiably missing; blank `InstallLocation` on MSI entries is not evidence. Every removal exports a `.reg` backup under `%LOCALAPPDATA%\KMPWinGet\registry-backups` via `reg.exe export` before deleting, and nothing is changed when the backup fails. Machine-wide entries may need administrator rights; report those failures per item instead of retrying silently.
+- **Leftover Drivers**: `CleanupMode.LEFTOVER_DRIVERS` lists only Driver Store packages whose provider matches no installed app, skipping Microsoft/inbox drivers (including `Microsoft Windows`-signed inbox packages) and packages bound to live, non virtual hardware. Safety is `IN_USE` for active root-enumerated (virtual) devices such as orphaned audio cables, `RECENTLY_USED` for disconnected devices or unbound packages newer than 90 days, and `SAFE` only for old unbound packages. Packages sharing one FileRepository folder are merged into a single item carrying every `oemNN.inf`. Removal goes through `pnputil /remove-device` for bound instances, then `pnputil /delete-driver <oem>.inf /uninstall` (never file APIs on `DriverStore`); residual driver service keys are backed up to `.reg` before deletion, stale services pointing at missing `.sys` files are listed separately, and missing administrator rights are reported per item.
 
 ### 7. Packaging & Native Helper Rules
 - **No PowerShell**: Windows-specific work must use direct native APIs, native executables, JNA, or the Rust helper. Do not reintroduce `powershell.exe` for WUA or filesystem operations.

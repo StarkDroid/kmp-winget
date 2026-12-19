@@ -18,9 +18,6 @@ object WindowsIconLoader {
     private val iconCache = ConcurrentHashMap<String, ImageBitmap>()
     private val fileSystemView: FileSystemView by lazy { FileSystemView.getFileSystemView() }
 
-    /**
-     * Extracts ultra-crisp, high-DPI (64x64 / 128x128) Windows system icons with in-memory caching.
-     */
     suspend fun loadIcon(iconPath: String?): ImageBitmap? = withContext(Dispatchers.IO) {
         val cleanPath = cleanIconPath(iconPath) ?: return@withContext null
         iconCache[cleanPath]?.let { return@withContext it }
@@ -28,7 +25,6 @@ object WindowsIconLoader {
         try {
             val file = File(cleanPath)
             if (file.exists()) {
-                // High-DPI MultiResolution ShellFolder extraction
                 try {
                     val shellFolderClass = Class.forName("sun.awt.shell.ShellFolder")
                     val getShellFolderMethod = shellFolderClass.getMethod("getShellFolder", File::class.java)
@@ -52,7 +48,6 @@ object WindowsIconLoader {
                     }
                 } catch (_: Throwable) {}
 
-                // Fallback to FileSystemView with supersampling
                 val swingIcon = fileSystemView.getSystemIcon(file)
                 if (swingIcon != null && swingIcon.iconWidth > 0 && swingIcon.iconHeight > 0) {
                     val bufferedImage = BufferedImage(
@@ -78,12 +73,6 @@ object WindowsIconLoader {
         null
     }
 
-    /**
-     * Normalizes a registry `DisplayIcon`-style value to a plain file path:
-     * strips surrounding quotes and the trailing `,index`, and expands
-     * `%ENVIRONMENT_VARIABLES%`. Relative paths are left untouched here;
-     * callers resolve them against the install location when needed.
-     */
     internal fun cleanIconPath(raw: String?): String? {
         val trimmed = raw?.trim().orEmpty()
         if (trimmed.isEmpty()) return null

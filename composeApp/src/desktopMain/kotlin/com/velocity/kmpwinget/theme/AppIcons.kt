@@ -8,11 +8,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-/**
- * Stroke-rounded icons (HugeIcons free set, MIT License - see NOTICE),
- * vendored as path data parsed by [PathParser]. Only the icons this app
- * uses are included, drawn with a 1.5-unit round-capped stroke.
- */
 object AppIcons {
     val Apps: ImageVector by lazy {
         ImageVector.Builder(
@@ -606,7 +601,6 @@ object AppIcons {
             addPath(pathData = PathParser().parsePathString("M18.125 17H18M14.125 17H14M18.25 17C18.25 17.1381 18.1381 17.25 18 17.25C17.8619 17.25 17.75 17.1381 17.75 17C17.75 16.8619 17.8619 16.75 18 16.75C18.1381 16.75 18.25 16.8619 18.25 17ZM14.25 17C14.25 17.1381 14.1381 17.25 14 17.25C13.8619 17.25 13.75 17.1381 13.75 17C13.75 16.8619 13.8619 16.75 14 16.75C14.1381 16.75 14.25 16.8619 14.25 17Z").toNodes(), stroke = SolidColor(Color.Black), strokeLineWidth = 1.5f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
         }.build()
     }
-
 
     val Sync: ImageVector by lazy {
         ImageVector.Builder(

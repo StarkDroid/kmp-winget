@@ -112,6 +112,7 @@ fun CleanupIsland(
 
             CleanupTableHeader(
                 isRegistryMode = state.mode == CleanupMode.REGISTRY_CLEANING,
+                isDriverMode = state.mode == CleanupMode.LEFTOVER_DRIVERS,
                 isDarkMode = isDarkMode
             )
 
@@ -164,6 +165,7 @@ fun CleanupIsland(
                             CleanupMode.LEFTOVER_APPDATA -> "Scanning application data folders"
                             CleanupMode.EMPTY_FOLDERS -> "Walking the selected drive"
                             CleanupMode.REGISTRY_CLEANING -> "Scanning registry references"
+                            CleanupMode.LEFTOVER_DRIVERS -> "Scanning driver packages and services"
                         },
                         subtitle = buildString {
                             if (state.scanPercent != null) append("${state.scanPercent}% • ")
@@ -180,6 +182,7 @@ fun CleanupIsland(
                             CleanupMode.LEFTOVER_APPDATA -> state.leftoverItems.isNotEmpty()
                             CleanupMode.EMPTY_FOLDERS -> state.emptyFolderItems.isNotEmpty()
                             CleanupMode.REGISTRY_CLEANING -> state.registryItems.isNotEmpty()
+                            CleanupMode.LEFTOVER_DRIVERS -> state.driverItems.isNotEmpty()
                         },
                         isDarkMode = isDarkMode
                     )
@@ -261,6 +264,8 @@ private fun CleanupToolbar(
                     text = when (state.mode) {
                         CleanupMode.REGISTRY_CLEANING ->
                             "Remove broken registry references. Every entry is backed up before removal."
+                        CleanupMode.LEFTOVER_DRIVERS ->
+                            "Remove driver packages, virtual devices and services left behind by uninstalled software."
                         else ->
                             "Find orphaned application data and empty folder chains, then move them to the Recycle Bin."
                     },
@@ -346,6 +351,7 @@ private fun CleanupToolbar(
                 query = state.filterQuery,
                 placeholder = when (state.mode) {
                     CleanupMode.REGISTRY_CLEANING -> "Filter by application, key or value..."
+                    CleanupMode.LEFTOVER_DRIVERS -> "Filter by provider, driver or INF..."
                     else -> "Filter by folder name, path, or drive..."
                 },
                 isDarkMode = isDarkMode,
@@ -828,10 +834,10 @@ private fun CleanupFooterBar(
 
         if (state.selectedCount > 0) {
             DeleteUnderglowButton(
-                text = if (state.mode == CleanupMode.REGISTRY_CLEANING) {
-                    "Clean Registry"
-                } else {
-                    "Move to Recycle Bin"
+                text = when (state.mode) {
+                    CleanupMode.REGISTRY_CLEANING -> "Clean Registry"
+                    CleanupMode.LEFTOVER_DRIVERS -> "Remove Drivers"
+                    else -> "Move to Recycle Bin"
                 },
                 onClick = onRequestDelete,
                 isDarkMode = isDarkMode
@@ -979,6 +985,8 @@ private fun CleanupEmptyResultState(
                     safetyFilter != null -> "No items tagged ${safetyFilter.label}"
                     hasItems && filterQuery.isNotBlank() -> "No matches for your filter"
                     mode == CleanupMode.LEFTOVER_APPDATA -> "Nothing left behind"
+                    mode == CleanupMode.LEFTOVER_DRIVERS -> "No leftover drivers found"
+                    mode == CleanupMode.REGISTRY_CLEANING -> "No broken registry entries found"
                     else -> "No empty folder chains found"
                 },
                 style = MaterialTheme.typography.titleMedium.copy(
@@ -997,6 +1005,10 @@ private fun CleanupEmptyResultState(
                     hasItems && filterQuery.isNotBlank() -> "Try a different search term or clear the filter."
                     mode == CleanupMode.LEFTOVER_APPDATA ->
                         "Every detected app-data folder matches an installed application or driver."
+                    mode == CleanupMode.LEFTOVER_DRIVERS ->
+                        "Every driver package belongs to an installed application or active hardware, and no driver service points to a missing file."
+                    mode == CleanupMode.REGISTRY_CLEANING ->
+                        "The scanned registry roots contain no references to missing files."
                     else ->
                         "The selected drive contains no folder chains made entirely of empty folders."
                 },

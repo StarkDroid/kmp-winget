@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 class BatchOperationUseCase(
     private val packageRepository: IPackageRepository
 ) {
-    suspend fun uninstallMultiple(
+    fun uninstallMultiple(
         packages: List<Package>,
         options: UninstallOptions = UninstallOptions()
     ): Flow<OperationResult> {

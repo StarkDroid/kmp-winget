@@ -34,6 +34,7 @@ fun ConfirmCleanupDialog(
     totalBytes: Long,
     unsafeCount: Int,
     isRegistryCleaning: Boolean,
+    isDriverCleaning: Boolean,
     isDarkMode: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
@@ -84,7 +85,11 @@ fun ConfirmCleanupDialog(
                 Spacer(Modifier.height(16.dp))
 
                 Text(
-                    text = if (isRegistryCleaning) "Clean Registry Items?" else "Move Items to the Recycle Bin?",
+                    text = when {
+                        isRegistryCleaning -> "Clean Registry Items?"
+                        isDriverCleaning -> "Remove Leftover Drivers?"
+                        else -> "Move Items to the Recycle Bin?"
+                    },
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -164,12 +169,16 @@ fun ConfirmCleanupDialog(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (isRegistryCleaning) {
-                                "$unsafeCount selected item(s) have weaker evidence or uncertainty. " +
-                                    "Review them before continuing."
-                            } else {
-                                "$unsafeCount selected item(s) were recently used or are currently in use. " +
-                                    "Review them before continuing."
+                            text = when {
+                                isRegistryCleaning ->
+                                    "$unsafeCount selected item(s) have weaker evidence or uncertainty. " +
+                                        "Review them before continuing."
+                                isDriverCleaning ->
+                                    "$unsafeCount selected item(s) are still referenced by an active or " +
+                                        "disconnected device. Remove them only if the device or its software is gone."
+                                else ->
+                                    "$unsafeCount selected item(s) were recently used or are currently in use. " +
+                                        "Review them before continuing."
                             },
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 11.5.sp,
@@ -183,14 +192,20 @@ fun ConfirmCleanupDialog(
                 }
 
                 Text(
-                    text = if (isRegistryCleaning) {
-                        "Each selected entry is first exported to a .reg backup under " +
-                            "KMPWinGet\\registry-backups in your local app data. Double-click a backup " +
-                            "file to restore an entry later. Machine-wide entries may require " +
-                            "administrator rights."
-                    } else {
-                        "The selected folders and files will be moved to the Recycle Bin. " +
-                            "Nothing is permanently deleted, so you can restore an item later if it was still needed."
+                    text = when {
+                        isRegistryCleaning ->
+                            "Each selected entry is first exported to a .reg backup under " +
+                                "KMPWinGet\\registry-backups in your local app data. Double-click a backup " +
+                                "file to restore an entry later. Machine-wide entries may require " +
+                                "administrator rights."
+                        isDriverCleaning ->
+                            "Each selected driver package is removed through Windows PnP: its device " +
+                                "instances are removed first, then the package is deleted from the Driver Store. " +
+                                "Driver service keys that referenced it are exported to a .reg backup before " +
+                                "removal. Administrator rights are required."
+                        else ->
+                            "The selected folders and files will be moved to the Recycle Bin. " +
+                                "Nothing is permanently deleted, so you can restore an item later if it was still needed."
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -244,7 +259,11 @@ fun ConfirmCleanupDialog(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = if (isRegistryCleaning) "Clean Registry" else "Move to Recycle Bin",
+                                text = when {
+                                    isRegistryCleaning -> "Clean Registry"
+                                    isDriverCleaning -> "Remove Drivers"
+                                    else -> "Move to Recycle Bin"
+                                },
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = AppColors.onDangerSolid

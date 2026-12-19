@@ -65,7 +65,6 @@ class PackageIconResolverTest {
         assertEquals(0.0, PackageIconResolver.matchScore(emptySet(), git))
         assertEquals(0.0, PackageIconResolver.matchScore(git, emptySet()))
 
-        // A lone generic token must not inherit a subset boost from a longer name.
         val services = PackageIconResolver.tokenize("services")
         val epicOnlineServices = PackageIconResolver.tokenize("Epic Online Services")
         assertTrue(PackageIconResolver.matchScore(services, epicOnlineServices) < 0.6)

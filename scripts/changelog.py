@@ -21,7 +21,7 @@ def semver_tuple(value: str) -> tuple[int, int, int]:
     numbers = [int(part) for part in parts[:3]]
     while len(numbers) < 3:
         numbers.append(0)
-    return tuple(numbers)  # type: ignore[return-value]
+    return tuple(numbers)
 
 
 def latest_tag(repo: Path) -> str | None:

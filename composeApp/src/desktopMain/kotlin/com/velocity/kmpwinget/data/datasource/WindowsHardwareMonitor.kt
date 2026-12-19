@@ -134,9 +134,6 @@ object WindowsHardwareMonitor {
         }
     }
 
-    /**
-     * Reads real-time hardware telemetry (CPU %, RAM %, GPU, Network speeds, Uptime).
-     */
     suspend fun getLiveTelemetry(): LiveSystemTelemetry = withContext(Dispatchers.IO) {
         var cpuPercent = 0f
         var totalRamGb = 16.0
@@ -144,7 +141,6 @@ object WindowsHardwareMonitor {
         var usedRamGb = 8.0
         var ramPercent = 50f
 
-        // Native Win32 RAM via GlobalMemoryStatusEx
         try {
             val mem = MEMORYSTATUSEX()
             if (Kernel32Direct.INSTANCE.GlobalMemoryStatusEx(mem)) {
@@ -158,7 +154,6 @@ object WindowsHardwareMonitor {
             }
         } catch (_: Throwable) {}
 
-        // Native Win32 CPU % via GetSystemTimes
         try {
             val idleTime = FILETIME()
             val kernelTime = FILETIME()
@@ -187,7 +182,6 @@ object WindowsHardwareMonitor {
             }
 
             if (cpuPercent <= 0f) {
-                // First sample (or GetSystemTimes unavailable): read the OS-wide CPU load.
                 val osBean = ManagementFactory.getOperatingSystemMXBean() as? com.sun.management.OperatingSystemMXBean
                 val osLoad = osBean?.cpuLoad ?: -1.0
                 if (osLoad >= 0.0) {
@@ -198,7 +192,6 @@ object WindowsHardwareMonitor {
             cpuPercent = 0f
         }
 
-        // Network live speed measurement
         var downloadKbps = 0.0
         var uploadKbps = 0.0
         var primaryAdapterName = "Network Adapter"
@@ -229,11 +222,9 @@ object WindowsHardwareMonitor {
             }
         } catch (_: Throwable) {}
 
-        // GPU usage and temperature (vendor-neutral performance counters + Intel IGCL)
         val gpuUsage = GpuUsageTelemetry.readUsagePercent()
         val gpuTemperature = IntelGpuTelemetry.readTemperatureCelsius()
 
-        // System Uptime calculation
         val uptimeStr = try {
             val uptimeMs = ManagementFactory.getRuntimeMXBean().uptime
             val seconds = uptimeMs / 1000

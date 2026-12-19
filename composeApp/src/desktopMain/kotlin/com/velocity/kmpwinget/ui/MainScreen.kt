@@ -60,7 +60,6 @@ fun MainScreen(
     }
 
     ResponsiveAppTheme(isDarkTheme = isDarkMode) {
-        // Operation Progress & Live Logs Modal Dialog (Used for single foreground actions)
         if (uiState.operationResult !is OperationResult.Idle) {
             OperationDialog(
                 result = uiState.operationResult,
@@ -69,7 +68,6 @@ fun MainScreen(
             )
         }
 
-        // Single Package Uninstall Confirmation Dialog
         if (uiState.packageToConfirmUninstall != null) {
             ConfirmUninstallDialog(
                 pkg = uiState.packageToConfirmUninstall,
@@ -87,7 +85,6 @@ fun MainScreen(
             )
         }
 
-        // Driver Delete Confirmation Dialog
         if (uiState.driverToConfirmDelete != null) {
             ConfirmDriverDeleteDialog(
                 driver = uiState.driverToConfirmDelete,
@@ -101,7 +98,6 @@ fun MainScreen(
             )
         }
 
-        // Batch Uninstall Confirmation Dialog
         if (uiState.batchUninstallConfirm && uiState.selectedCount > 0) {
             ConfirmUninstallDialog(
                 pkg = null,
@@ -113,20 +109,19 @@ fun MainScreen(
             )
         }
 
-        // Cleanup Recycle Bin Confirmation Dialog
         if (uiState.cleanup.showDeleteConfirm && uiState.cleanup.selectedCount > 0) {
             ConfirmCleanupDialog(
                 itemCount = uiState.cleanup.selectedCount,
                 totalBytes = uiState.cleanup.selectedSizeBytes,
                 unsafeCount = uiState.cleanup.selectedUnsafeCount,
                 isRegistryCleaning = uiState.cleanup.mode == CleanupMode.REGISTRY_CLEANING,
+                isDriverCleaning = uiState.cleanup.mode == CleanupMode.LEFTOVER_DRIVERS,
                 isDarkMode = isDarkMode,
                 onConfirm = { viewModel.onIntent(MainUiIntent.ConfirmCleanupDelete) },
                 onDismiss = { viewModel.onIntent(MainUiIntent.DismissCleanupDelete) }
             )
         }
 
-        // App Update Dialog
         if (uiState.showAppUpdateDialog) {
             UpdateDialog(
                 info = uiState.appUpdateInfo,
@@ -141,7 +136,6 @@ fun MainScreen(
             )
         }
 
-        // Main Background Canvas with a soft vertical wash so islands read as floating
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -160,7 +154,6 @@ fun MainScreen(
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Island 1: App Header Island
                 AppHeaderIsland(
                     isDarkMode = isDarkMode,
                     wingetVersion = uiState.systemStats.wingetVersion,
@@ -168,7 +161,6 @@ fun MainScreen(
                     onOpenUpdate = { viewModel.onIntent(MainUiIntent.OpenAppUpdateDialog) }
                 )
 
-                // Island 2: Navigation & Controls Island (Tabs with Luminous Underglow + Search/Filters)
                 NavControlsIsland(
                     activeTab = uiState.activeTab,
                     query = uiState.searchQuery,
@@ -185,7 +177,6 @@ fun MainScreen(
                     onRefresh = { viewModel.onIntent(MainUiIntent.Refresh(force = true)) }
                 )
 
-                // Island 3: Main Data Content Island (Table Rows, Device Drivers, or System Tools)
                 AnimatedContent(
                     targetState = uiState.activeTab,
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -246,7 +237,6 @@ fun MainScreen(
                                     .islandContainer(shape = RoundedCornerShape(18.dp), isDarkMode = isDarkMode)
                             ) {
                                 Column(modifier = Modifier.fillMaxSize()) {
-                                    // Table Column Header Row
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -319,7 +309,6 @@ fun MainScreen(
                                         color = if (isDarkMode) AppColors.islandStrokeDark else AppColors.islandStrokeLight
                                     )
 
-                                    // Table Content & Loading Indicators
                                     if (targetTab == NavigationTab.UPGRADES_AVAILABLE &&
                                         uiState.isCheckingUpdates &&
                                         uiState.upgradablePackages.isEmpty()
@@ -402,7 +391,6 @@ fun MainScreen(
                                     }
                                 }
 
-                                // Selection Bar at the bottom of the Island
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
@@ -425,7 +413,6 @@ fun MainScreen(
                 }
             }
 
-            // Floating Background Queue Task Island (Non-blocking background updater)
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -439,7 +426,6 @@ fun MainScreen(
                 )
             }
 
-            // Package Details Inspector Drawer (Slide-out from right edge)
             PackageDetailsDrawer(
                 pkg = uiState.inspectingPackage,
                 details = uiState.packageDetails,

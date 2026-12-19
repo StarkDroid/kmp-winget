@@ -56,7 +56,6 @@ fun ConfirmDriverDeleteDialog(
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Warning / Danger Icon Badge
                 Box(
                     modifier = Modifier
                         .size(52.dp)
@@ -92,7 +91,6 @@ fun ConfirmDriverDeleteDialog(
 
                 Spacer(Modifier.height(12.dp))
 
-                // Driver Metadata Card Box
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -127,7 +125,6 @@ fun ConfirmDriverDeleteDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            // Published INF pill
                             if (driver.publishedName.isNotBlank()) {
                                 Box(
                                     modifier = Modifier
@@ -178,7 +175,6 @@ fun ConfirmDriverDeleteDialog(
 
                 Spacer(Modifier.height(14.dp))
 
-                // Warning Message Explanation
                 Text(
                     text = "This driver package will be removed from the Windows Driver Store and uninstalled from hardware devices. Deleting an active device driver may cause hardware to malfunction until a new driver is installed.",
                     style = MaterialTheme.typography.bodyMedium.copy(
@@ -191,12 +187,10 @@ fun ConfirmDriverDeleteDialog(
 
                 Spacer(Modifier.height(24.dp))
 
-                // Action Buttons Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Cancel Button
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -214,7 +208,6 @@ fun ConfirmDriverDeleteDialog(
                         )
                     }
 
-                    // Confirm Delete Driver Button
                     Box(
                         modifier = Modifier
                             .weight(1f)
