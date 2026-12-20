@@ -89,7 +89,8 @@ composeApp/src/
 │   └── Koin.kt                        # Dependency injection bindings
 ├── platform/
 │   ├── WindowsNativeBridge.kt         # JNA DWM titlebar dark/light theme integration
-│   ├── WindowsIconLoader.kt           # Extracts executable icons for package rows
+│   ├── WindowsIconLoader.kt           # Native shell icon extraction (SHDefExtractIcon + GDI) for package rows
+│   ├── WindowsFileVersionInfo.kt      # Native exe version-info reader (product names for icon matching)
 │   ├── WindowsHelper.kt               # Locates and runs the Rust helper sidecar
 │   ├── WindowsDriverUpdateInstaller.kt # Elevated WUA driver download and installation
 │   ├── GpuUsageTelemetry.kt           # Windows GPU Engine performance counters
@@ -165,6 +166,7 @@ scripts/
   - Check version validity with `VersionComparator`.
   - Attach `matchedWingetId` and `availableVersion` only on a *confident* match (`isConfidentNameMatch`): normalized name token sets must be equal and version families must agree. Substring matches are rejected — they silently upgrade to different product variants (the desktop "AMD Software" ARP entry must not be treated as "AMD Software: Cloud Edition").
   - When upgrading, the prepared method comes from `PackageUpdatePlanner` (see §1); it is verified against the installed version afterwards, with no click-time source probing.
+- **Icon Resolution**: Icons are resolved natively and locally, never from the network: ARP `DisplayIcon` (resource indexes preserved), executables in the install directory, Start Menu shortcuts, WinGet/Scoop package dirs, MSIX logos read from `AppxManifest.xml` via the package repository registry, then a bounded Program Files pass that matches executable version-info product names. Loading goes through `WindowsIconLoader` (Shell32 `SHDefExtractIconW` + GDI32 via JNA, PNG via ImageIO); never shell out to another process for icons.
 
 ### 3. Driver Updates
 - **Installed Drivers**: Enumerate the Windows Driver Store with `pnputil.exe /enum-drivers`; parse output with the system code page, not UTF-8.
