@@ -5,6 +5,13 @@ import com.velocity.kmpwinget.domain.model.CleanupMode
 import com.velocity.kmpwinget.domain.model.CleanupSafety
 import java.util.Locale
 
+data class CleanupModeScan(
+    val isScanning: Boolean = false,
+    val status: String = "",
+    val percent: Int? = null,
+    val hasScanned: Boolean = false
+)
+
 data class CleanupUiState(
     val mode: CleanupMode = CleanupMode.LEFTOVER_APPDATA,
     val leftoverItems: List<CleanupItem> = emptyList(),
@@ -14,15 +21,10 @@ data class CleanupUiState(
     val selectedIds: Set<String> = emptySet(),
     val filterQuery: String = "",
     val safetyFilter: CleanupSafety? = null,
-    val isScanning: Boolean = false,
+    val modeScans: Map<CleanupMode, CleanupModeScan> = emptyMap(),
     val isDeleting: Boolean = false,
-    val scanStatus: String = "",
-    val scanPercent: Int? = null,
+    val deleteStatus: String = "",
     val selectedDriveRoot: String? = null,
-    val hasScannedLeftovers: Boolean = false,
-    val hasScannedEmptyFolders: Boolean = false,
-    val hasScannedRegistry: Boolean = false,
-    val hasScannedDrivers: Boolean = false,
     val showDeleteConfirm: Boolean = false,
     val resultMessage: String? = null,
     val resultIsError: Boolean = false
@@ -34,6 +36,37 @@ data class CleanupUiState(
             CleanupMode.REGISTRY_CLEANING -> registryItems
             CleanupMode.LEFTOVER_DRIVERS -> driverItems
         }
+
+    private val currentScan: CleanupModeScan
+        get() = modeScans[mode] ?: CleanupModeScan()
+
+    val isScanning: Boolean
+        get() = currentScan.isScanning
+
+    val scanStatus: String
+        get() = currentScan.status
+
+    val scanPercent: Int?
+        get() = currentScan.percent
+
+    val isAnyScanning: Boolean
+        get() = modeScans.values.any { it.isScanning }
+
+    fun modeScan(mode: CleanupMode): CleanupModeScan = modeScans[mode] ?: CleanupModeScan()
+
+    fun itemsFor(mode: CleanupMode): List<CleanupItem> = when (mode) {
+        CleanupMode.LEFTOVER_APPDATA -> leftoverItems
+        CleanupMode.EMPTY_FOLDERS -> emptyFolderItems
+        CleanupMode.REGISTRY_CLEANING -> registryItems
+        CleanupMode.LEFTOVER_DRIVERS -> driverItems
+    }
+
+    fun withItems(mode: CleanupMode, items: List<CleanupItem>): CleanupUiState = when (mode) {
+        CleanupMode.LEFTOVER_APPDATA -> copy(leftoverItems = items)
+        CleanupMode.EMPTY_FOLDERS -> copy(emptyFolderItems = items)
+        CleanupMode.REGISTRY_CLEANING -> copy(registryItems = items)
+        CleanupMode.LEFTOVER_DRIVERS -> copy(driverItems = items)
+    }
 
     val visibleItems: List<CleanupItem>
         get() {
@@ -78,15 +111,10 @@ data class CleanupUiState(
         get() = visibleItems.isNotEmpty() && visibleItems.all { it.id in selectedIds }
 
     val hasScannedCurrentMode: Boolean
-        get() = when (mode) {
-            CleanupMode.LEFTOVER_APPDATA -> hasScannedLeftovers
-            CleanupMode.EMPTY_FOLDERS -> hasScannedEmptyFolders
-            CleanupMode.REGISTRY_CLEANING -> hasScannedRegistry
-            CleanupMode.LEFTOVER_DRIVERS -> hasScannedDrivers
-        }
+        get() = currentScan.hasScanned
 
     val badgeCount: Int?
-        get() = if (hasScannedLeftovers || hasScannedEmptyFolders || hasScannedRegistry || hasScannedDrivers) {
+        get() = if (modeScans.values.any { it.hasScanned }) {
             leftoverItems.size + emptyFolderItems.size + registryItems.size + driverItems.size
         } else {
             null
