@@ -12,6 +12,7 @@ import com.velocity.kmpwinget.data.datasource.WindowsRegistryCleaner
 import com.velocity.kmpwinget.data.datasource.WindowsRegistryScanner
 import com.velocity.kmpwinget.domain.model.OperationResult
 import com.velocity.kmpwinget.domain.model.Package
+import com.velocity.kmpwinget.domain.model.PackageLoadProgress
 import com.velocity.kmpwinget.domain.model.PackageSource
 import com.velocity.kmpwinget.domain.model.PackageUpdatePlan
 import com.velocity.kmpwinget.domain.model.PackageUpdateSource
@@ -29,6 +30,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -50,6 +54,13 @@ class PackageRepositoryImpl : IPackageRepository {
 
     private var cachedPackages: List<Package> = emptyList()
     private var cachedUpgrades: List<Package> = emptyList()
+
+    private val _loadProgress = MutableStateFlow(PackageLoadProgress())
+    override val loadProgress: StateFlow<PackageLoadProgress> = _loadProgress.asStateFlow()
+
+    private fun reportLoadProgress(stage: String, fraction: Float) {
+        _loadProgress.value = PackageLoadProgress(stage = stage, fraction = fraction.coerceIn(0f, 1f))
+    }
 
     private val operationMutex = Mutex()
     private val catalogLookupMutex = Mutex()
@@ -134,22 +145,31 @@ class PackageRepositoryImpl : IPackageRepository {
     }
 
     override fun getInstalledPackages(forceRefresh: Boolean): Flow<List<Package>> = flow {
+        reportLoadProgress("Preparing package scan", 0.02f)
+
         if (!forceRefresh && cachedPackages.isNotEmpty()) {
+            reportLoadProgress("Loading cached packages", 1f)
             emit(cachedPackages)
             return@flow
         }
 
         var fastRegistryApps: List<Package> = emptyList()
         if (cachedPackages.isNotEmpty()) {
+            reportLoadProgress("Using cached applications", 0.05f)
             emit(cachedPackages)
         } else {
+            reportLoadProgress("Scanning the Windows registry", 0.05f)
             fastRegistryApps = WindowsRegistryScanner.scanInstalledApps()
+            reportLoadProgress("Installed applications found", 0.15f)
             if (fastRegistryApps.isNotEmpty()) {
                 emit(PackageDeduplicator.deduplicate(fastRegistryApps))
             }
         }
 
+        reportLoadProgress("Reading the WinGet package list", 0.18f)
         val result = WinGetExecutor.execute("list", "--accept-source-agreements", "--disable-interactivity")
+
+        reportLoadProgress("Parsing the WinGet package list", 0.55f)
         val packages = WinGetParser.parseListOutput(result.stdout)
 
         if (packages.isNotEmpty()) {
@@ -170,16 +190,26 @@ class PackageRepositoryImpl : IPackageRepository {
                 mergedPackages
             }
 
+            reportLoadProgress("Matching packages across sources", 0.60f)
             val deduplicated = PackageDeduplicator.deduplicate(combined)
             val arpSource = fastRegistryApps.ifEmpty {
                 cachedPackages.filter { it.isLocal }
             }
-            val enriched = PackageIconResolver.enrich(deduplicated, arpSource)
+
+            val enriched = PackageIconResolver.enrich(deduplicated, arpSource) { stage, fraction ->
+                reportLoadProgress(stage, 0.62f + 0.28f * fraction.coerceIn(0f, 1f))
+            }
+
+            reportLoadProgress("Preparing update methods", 0.92f)
             val prepared = prepareUpdatePlans(enriched)
+            reportLoadProgress("Packages ready", 1f)
             cachedPackages = prepared
             emit(prepared)
         } else if (cachedPackages.isNotEmpty()) {
+            reportLoadProgress("Packages ready", 1f)
             emit(cachedPackages)
+        } else {
+            reportLoadProgress("Packages ready", 1f)
         }
     }.flowOn(Dispatchers.IO)
 

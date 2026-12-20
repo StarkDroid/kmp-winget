@@ -1,17 +1,22 @@
 package com.velocity.kmpwinget.domain.usecase
 
 import com.velocity.kmpwinget.domain.model.Package
+import com.velocity.kmpwinget.domain.model.PackageLoadProgress
 import com.velocity.kmpwinget.domain.service.PackageDeduplicator
 import com.velocity.kmpwinget.domain.model.PackageSortOption
 import com.velocity.kmpwinget.domain.model.PackageSource
 import com.velocity.kmpwinget.domain.model.SourceFilterOption
 import com.velocity.kmpwinget.domain.repository.IPackageRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 
 class GetPackagesUseCase(
     private val packageRepository: IPackageRepository
 ) {
+    val loadProgress: StateFlow<PackageLoadProgress>
+        get() = packageRepository.loadProgress
+
     suspend fun resolveUpdatesForLocalPackages(
         packages: List<Package>,
         forceRefresh: Boolean = false,

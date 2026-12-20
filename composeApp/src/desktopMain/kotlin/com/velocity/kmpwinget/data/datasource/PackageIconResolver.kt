@@ -35,7 +35,11 @@ object PackageIconResolver {
         val resolve: () -> String?
     )
 
-    fun enrich(packages: List<Package>, arpPackages: List<Package>): List<Package> {
+    fun enrich(
+        packages: List<Package>,
+        arpPackages: List<Package>,
+        onProgress: ((stage: String, fraction: Float) -> Unit)? = null
+    ): List<Package> {
         val needsIcon = packages.filter { !hasUsableIcon(it) }
         if (needsIcon.isEmpty()) return packages
 
@@ -65,7 +69,12 @@ object PackageIconResolver {
         val sources = listOf(arpCandidates, shortcuts, wingetPackageCandidates, scoopCandidates, msixCandidates)
 
         val resolved = mutableMapOf<String, String>()
-        for (pkg in needsIcon) {
+        val total = needsIcon.size
+        for ((index, pkg) in needsIcon.withIndex()) {
+            onProgress?.invoke(
+                "Collecting application icons (${index + 1}/$total)",
+                0.85f * (index + 1) / total
+            )
             val direct = resolveDirectSource(pkg, arpById, msixRoots)
             if (direct != null) {
                 resolved[pkg.id] = direct
@@ -93,10 +102,19 @@ object PackageIconResolver {
         }
 
         var exeBudget = PROGRAM_DIR_EXE_BUDGET
+        var attempted = 0
+        val unresolvedCount = needsIcon.count { it.id !in resolved }
         for (pkg in needsIcon) {
             if (pkg.id in resolved || exeBudget <= 0) continue
             val tokens = tokensOf(pkg)
             if (tokens.isEmpty()) continue
+
+            attempted++
+            onProgress?.invoke(
+                "Matching installed applications ($attempted/$unresolvedCount)",
+                0.85f + 0.15f * (attempted.toFloat() / unresolvedCount.coerceAtLeast(1)).coerceAtMost(1f)
+            )
+
             val (path, remaining) = resolveFromProgramFiles(tokens, exeBudget)
             exeBudget = remaining
             if (path != null) resolved[pkg.id] = path

@@ -861,6 +861,27 @@ class MainViewModel(
 
         packagesJob?.cancel()
         packagesJob = viewModelScope.launch {
+            val progressJob = launch {
+                getPackagesUseCase.loadProgress.collect { progress ->
+                    _uiState.update { state ->
+                        val updatePhaseActive = state.isCheckingUpdates && state.updateScanProgress < 0.4f
+                        state.copy(
+                            packageLoadProgress = progress.fraction,
+                            packageLoadStage = progress.stage,
+                            updateScanProgress = if (updatePhaseActive) {
+                                (progress.fraction * 0.4f).coerceIn(0f, 0.4f)
+                            } else {
+                                state.updateScanProgress
+                            },
+                            updateScanStage = if (updatePhaseActive) {
+                                progress.stage
+                            } else {
+                                state.updateScanStage
+                            }
+                        )
+                    }
+                }
+            }
             try {
                 var emissionCount = 0
                 getPackagesUseCase.execute(
@@ -881,13 +902,7 @@ class MainViewModel(
                     _uiState.update { state ->
                         state.copy(
                             allPackages = deduplicated,
-                            isRefreshing = if (packagesReady) false else state.isRefreshing,
-                            packageLoadProgress = if (packagesReady) 1f else 0.35f,
-                            packageLoadStage = if (packagesReady) {
-                                "Packages ready"
-                            } else {
-                                "Reading the WinGet package list"
-                            }
+                            isRefreshing = if (packagesReady) false else state.isRefreshing
                         )
                     }
                     updateDisplayedPackages()
@@ -911,6 +926,8 @@ class MainViewModel(
                         operationResult = OperationResult.Error("Failed to load packages: ${e.message}")
                     )
                 }
+            } finally {
+                progressJob.cancel()
             }
         }
 
