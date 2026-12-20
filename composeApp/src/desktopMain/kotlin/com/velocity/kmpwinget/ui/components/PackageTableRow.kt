@@ -46,7 +46,8 @@ fun PackageTableRow(
     onSelect: () -> Unit,
     onInspect: () -> Unit,
     onUpgrade: () -> Unit,
-    onUninstall: () -> Unit
+    onUninstall: () -> Unit,
+    isPackagesLoading: Boolean = false
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -60,6 +61,8 @@ fun PackageTableRow(
         }
         isLoadingIcon = false
     }
+
+    val showIconLoader = isLoadingIcon || (isPackagesLoading && appIcon == null)
 
     val initial = pkg.name.firstOrNull()?.uppercaseChar()?.toString() ?: "P"
     val avatarGradient = remember { getAvatarGradient() }
@@ -119,10 +122,10 @@ fun PackageTableRow(
                             modifier = Modifier.size(32.dp)
                         )
                     }
-                    isLoadingIcon -> {
+                    showIconLoader -> {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 1.5.dp,
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
                             color = Color.White
                         )
                     }

@@ -384,7 +384,8 @@ fun MainScreen(
                                                         },
                                                         onUninstall = {
                                                             viewModel.onIntent(MainUiIntent.RequestUninstall(pkg))
-                                                        }
+                                                        },
+                                                        isPackagesLoading = uiState.isRefreshing
                                                     )
                                                 }
                                             }
