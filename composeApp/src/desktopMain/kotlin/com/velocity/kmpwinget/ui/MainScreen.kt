@@ -271,6 +271,23 @@ fun MainScreen(
                                                 )
                                             }
 
+                                            if (uiState.isRefreshing) {
+                                                Spacer(Modifier.width(10.dp))
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(12.dp),
+                                                    strokeWidth = 1.5.dp,
+                                                    color = if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+                                                )
+                                                Spacer(Modifier.width(5.dp))
+                                                Text(
+                                                    text = "Loading packages and icons...",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontSize = 10.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                )
+                                            }
+
                                             if (targetTab == NavigationTab.UPGRADES_AVAILABLE &&
                                                 uiState.isCheckingUpdates &&
                                                 uiState.upgradablePackages.isNotEmpty()
