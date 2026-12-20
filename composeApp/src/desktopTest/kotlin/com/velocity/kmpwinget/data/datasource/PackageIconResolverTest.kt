@@ -45,6 +45,26 @@ class PackageIconResolverTest {
     }
 
     @Test
+    fun `resolveMsixLogo picks the largest unplated logo variant`() {
+        val dir = Files.createTempDirectory("msix-logo-test").toFile()
+        try {
+            File(dir, "Square44x44Logo.targetsize-32.png").createNewFile()
+            File(dir, "Square44x44Logo.altform-unplated_targetsize-48.png").createNewFile()
+            File(dir, "Square44x44Logo.altform-unplated_targetsize-256.png").createNewFile()
+            File(dir, "AppxManifest.xml").writeText(
+                "<Package><Properties><Logo>Square44x44Logo.png</Logo></Properties></Package>"
+            )
+
+            assertEquals(
+                File(dir, "Square44x44Logo.altform-unplated_targetsize-256.png").absolutePath,
+                PackageIconResolver.resolveMsixLogo(dir.absolutePath)
+            )
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `tokenize drops versions architectures and stopwords`() {
         assertEquals(setOf("git"), PackageIconResolver.tokenize("Git version 2.47.1 (x64)"))
         assertEquals(setOf("zip"), PackageIconResolver.tokenize("7-Zip 26.06 (x64)"))
@@ -53,6 +73,18 @@ class PackageIconResolverTest {
             PackageIconResolver.tokenize("Microsoft Visual C++ 2015 - 2022")
         )
         assertTrue(PackageIconResolver.tokenize("").isEmpty())
+    }
+
+    @Test
+    fun `tokenize splits camel case identifiers`() {
+        assertEquals(
+            setOf("visual", "studio", "code"),
+            PackageIconResolver.tokenize("VisualStudioCode")
+        )
+        assertEquals(
+            PackageIconResolver.tokenize("Microsoft Visual Studio Code"),
+            PackageIconResolver.tokenize("Microsoft.VisualStudioCode")
+        )
     }
 
     @Test

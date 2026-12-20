@@ -1,6 +1,9 @@
 package com.velocity.kmpwinget.data.datasource
 
+import com.sun.jna.platform.win32.Advapi32Util
+import com.sun.jna.platform.win32.WinReg
 import com.velocity.kmpwinget.domain.model.Package
+import com.velocity.kmpwinget.platform.WindowsFileVersionInfo
 import com.velocity.kmpwinget.platform.WindowsIconLoader
 import java.io.File
 
@@ -10,10 +13,21 @@ object PackageIconResolver {
     private const val SUBSET_SCORE = 0.85
     private const val MAX_SHORTCUTS = 2000
     private const val MAX_SCOOP_APPS = 300
+    private const val MAX_PROGRAM_DIRS = 120
+    private const val PROGRAM_DIR_EXE_BUDGET = 400
+
+    private const val MSIX_REPOSITORY =
+        "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages"
 
     private val stopwords = setOf(
         "x64", "x86", "bit", "version", "ver", "the", "for", "and",
         "inc", "llc", "ltd", "corp", "corporation", "gmbh"
+    )
+
+    private val exeNoise = setOf(
+        "unins", "uninstall", "uninstaller", "setup", "installer", "update", "updater",
+        "helper", "crash", "crashpad", "crashreporter", "service", "elevate",
+        "elevation", "maintenancetool", "vc_redist"
     )
 
     private data class IconCandidate(
@@ -37,18 +51,39 @@ object PackageIconResolver {
         val shortcuts by lazy { loadShortcutCandidates() }
         val wingetPackageCandidates by lazy { loadWinGetPackageCandidates() }
         val scoopCandidates by lazy { loadScoopCandidates() }
+        val msixCandidates by lazy { loadMsixCandidates() }
+        val sources = listOf(arpCandidates, shortcuts, wingetPackageCandidates, scoopCandidates, msixCandidates)
 
         val resolved = mutableMapOf<String, String>()
         for (pkg in needsIcon) {
             val tokens = tokensOf(pkg)
             if (tokens.isEmpty()) continue
-            val path = bestMatch(tokens, arpCandidates)?.invoke()
-                ?: bestMatch(tokens, shortcuts)?.invoke()
-                ?: bestMatch(tokens, wingetPackageCandidates)?.invoke()
-                ?: bestMatch(tokens, scoopCandidates)?.invoke()
-            if (!path.isNullOrBlank()) {
-                resolved[pkg.id] = path
+
+            var bestScore = 0.0
+            var bestResolve: (() -> String?)? = null
+            for (source in sources) {
+                for (candidate in source) {
+                    val score = matchScore(tokens, candidate.tokens)
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestResolve = candidate.resolve
+                    }
+                }
             }
+
+            if (bestScore >= MIN_MATCH_SCORE) {
+                bestResolve?.invoke()?.takeIf { it.isNotBlank() }?.let { resolved[pkg.id] = it }
+            }
+        }
+
+        var exeBudget = PROGRAM_DIR_EXE_BUDGET
+        for (pkg in needsIcon) {
+            if (pkg.id in resolved || exeBudget <= 0) continue
+            val tokens = tokensOf(pkg)
+            if (tokens.isEmpty()) continue
+            val (path, remaining) = resolveFromProgramFiles(tokens, exeBudget)
+            exeBudget = remaining
+            if (path != null) resolved[pkg.id] = path
         }
 
         if (resolved.isEmpty()) return packages
@@ -88,10 +123,16 @@ object PackageIconResolver {
             binDir.listFiles()?.filterTo(candidates) { it.isFile && it.extension.equals("exe", ignoreCase = true) }
         }
 
+        val usable = candidates.filter { file ->
+            val stem = tokenize(file.nameWithoutExtension)
+            stem.none { it in exeNoise } && stem.none { it.startsWith("unins") }
+        }
+        if (usable.isEmpty()) return null
+
         var best: File? = null
         var bestScore = 0
         var bestStemSize = Int.MAX_VALUE
-        for (file in candidates.take(256)) {
+        for (file in usable.take(256)) {
             val stemTokens = tokenize(file.nameWithoutExtension)
             val overlap = stemTokens.intersect(tokens).size
             if (overlap == 0) continue
@@ -103,7 +144,7 @@ object PackageIconResolver {
         }
         if (best != null) return best.absolutePath
 
-        return if (candidates.size == 1) candidates.single().absolutePath else null
+        return if (usable.size == 1) usable.single().absolutePath else null
     }
 
     private fun loadShortcutCandidates(): List<IconCandidate> {
@@ -166,17 +207,130 @@ object PackageIconResolver {
         return candidates
     }
 
-    private fun bestMatch(tokens: Set<String>, candidates: List<IconCandidate>): (() -> String?)? {
-        var best: IconCandidate? = null
-        var bestScore = 0.0
-        for (candidate in candidates) {
-            val score = matchScore(tokens, candidate.tokens)
-            if (score > bestScore) {
-                bestScore = score
-                best = candidate
+    private fun loadMsixCandidates(): List<IconCandidate> {
+        val candidates = mutableListOf<IconCandidate>()
+        val packageKeys = try {
+            if (!Advapi32Util.registryKeyExists(WinReg.HKEY_CURRENT_USER, MSIX_REPOSITORY)) {
+                emptyList()
+            } else {
+                Advapi32Util.registryGetKeys(WinReg.HKEY_CURRENT_USER, MSIX_REPOSITORY)?.toList().orEmpty()
+            }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+
+        for (packageKey in packageKeys) {
+            try {
+                val keyPath = "$MSIX_REPOSITORY\\$packageKey"
+                val displayName = Advapi32Util.registryGetStringValue(
+                    WinReg.HKEY_CURRENT_USER, keyPath, "DisplayName"
+                ).trim()
+                if (displayName.isBlank() || displayName.startsWith("ms-resource:", ignoreCase = true)) continue
+
+                val tokens = tokenize(displayName)
+                if (tokens.isEmpty()) continue
+
+                val rootFolder = Advapi32Util.registryGetStringValue(
+                    WinReg.HKEY_CURRENT_USER, keyPath, "PackageRootFolder"
+                )
+                if (rootFolder.isBlank()) continue
+
+                candidates += IconCandidate(tokens) { resolveMsixLogo(rootFolder) }
+            } catch (_: Throwable) {
             }
         }
-        return if (bestScore >= MIN_MATCH_SCORE) best?.resolve else null
+        return candidates
+    }
+
+    internal fun resolveMsixLogo(rootFolder: String): String? {
+        val root = File(rootFolder)
+        val manifest = File(root, "AppxManifest.xml")
+        if (!manifest.isFile) return null
+
+        val text = try {
+            manifest.readText()
+        } catch (_: Throwable) {
+            return null
+        }
+
+        val relativeLogo = Regex("Square44x44Logo=\"([^\"]+)\"").find(text)?.groupValues?.get(1)
+            ?: Regex("<Logo>([^<]+)</Logo>").find(text)?.groupValues?.get(1)
+            ?: return null
+
+        return bestLogoVariant(root, relativeLogo)
+    }
+
+    internal fun bestLogoVariant(root: File, relativeLogo: String): String? {
+        val base = File(root, relativeLogo.replace('/', '\\'))
+        val directory = base.parentFile ?: return null
+        val extension = base.extension.ifBlank { "png" }
+        val baseName = base.nameWithoutExtension
+
+        val variants = directory.listFiles { file ->
+            file.isFile &&
+                file.extension.equals(extension, ignoreCase = true) &&
+                file.name.startsWith("$baseName.", ignoreCase = true)
+        }.orEmpty()
+
+        if (variants.isEmpty()) return base.takeIf { it.isFile }?.absolutePath
+
+        val best = variants.maxByOrNull { variant ->
+            val size = Regex("targetsize-(\\d+)")
+                .find(variant.name)
+                ?.groupValues?.get(1)
+                ?.toIntOrNull() ?: 0
+            var score = size.coerceAtMost(256)
+            if (variant.name.contains("altform-unplated", ignoreCase = true)) score += 1000
+            else if (variant.name.contains("altform-lightunplated", ignoreCase = true)) score += 500
+            score
+        }
+        return best?.absolutePath
+    }
+
+    private fun programRoots(): List<File> = listOfNotNull(
+        System.getenv("ProgramFiles")?.let { File(it) },
+        System.getenv("ProgramFiles(x86)")?.let { File(it) },
+        System.getenv("LOCALAPPDATA")?.let { File(it, "Programs") }
+    ).filter { it.isDirectory }
+
+    private fun resolveFromProgramFiles(
+        packageTokens: Set<String>,
+        budget: Int
+    ): Pair<String?, Int> {
+        var remaining = budget
+        for (root in programRoots()) {
+            val topDirs = root.listFiles()?.filter { it.isDirectory }?.take(MAX_PROGRAM_DIRS) ?: continue
+            for (top in topDirs) {
+                val dirs = buildList {
+                    add(top)
+                    top.listFiles()?.filter { it.isDirectory }?.take(48)?.let { addAll(it) }
+                }
+
+                for (dir in dirs) {
+                    val dirTokens = tokenize(dir.name)
+                    if (dirTokens.intersect(packageTokens).isEmpty()) continue
+
+                    val executables = dir.listFiles { file ->
+                        file.isFile && file.extension.equals("exe", ignoreCase = true)
+                    }?.take(10) ?: continue
+
+                    for (exe in executables) {
+                        val stemTokens = tokenize(exe.nameWithoutExtension)
+                        if (stemTokens.intersect(packageTokens).isEmpty()) continue
+                        if (remaining <= 0) return null to 0
+                        remaining--
+
+                        val productTokens = WindowsFileVersionInfo.readProductNames(exe)
+                            .flatMap { tokenize(it) }
+                            .toSet()
+                        if (matchScore(packageTokens, productTokens) >= SUBSET_SCORE) {
+                            return exe.absolutePath to remaining
+                        }
+                    }
+                }
+            }
+        }
+        return null to remaining
     }
 
     internal fun tokensOf(pkg: Package): Set<String> {
@@ -184,13 +338,22 @@ object PackageIconResolver {
         val fromId = pkg.id
             .substringAfterLast('\\')
             .split('.', '_', '-')
+            .filterNot { part -> part.length >= 12 && part.all { it.isDigit() || it.isUpperCase() } }
             .flatMap { tokenize(it) }
+            .filterNot { token -> token.length >= 8 && token.any(Char::isDigit) }
             .toSet()
-        return fromName + fromId
+        val fromLocation = pkg.installLocation
+            ?.trim()
+            ?.trim('"')
+            ?.takeIf { it.isNotBlank() }
+            ?.let { tokenize(File(it).name) }
+            ?: emptySet()
+        return fromName + fromId + fromLocation
     }
 
     internal fun tokenize(name: String): Set<String> =
-        name.lowercase()
+        name.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2")
+            .lowercase()
             .split(Regex("[^a-z0-9]+"))
             .filter { token ->
                 token.length >= 2 && token.any(Char::isLetter) && token !in stopwords

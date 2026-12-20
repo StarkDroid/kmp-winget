@@ -178,7 +178,8 @@ compose.desktop {
             "-Xms64m",
             "-Xmx768m",
             "-XX:+UseG1GC",
-            "-Dfile.encoding=UTF-8"
+            "-Dfile.encoding=UTF-8",
+            "--add-opens=java.desktop/sun.awt.shell=ALL-UNNAMED"
         )
 
         nativeDistributions {
