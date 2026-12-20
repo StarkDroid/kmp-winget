@@ -5,6 +5,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -85,6 +86,19 @@ class PackageIconResolverTest {
             PackageIconResolver.tokenize("Microsoft Visual Studio Code"),
             PackageIconResolver.tokenize("Microsoft.VisualStudioCode")
         )
+    }
+
+    @Test
+    fun `tokenOverlap matches glued executable names`() {
+        assertTrue(PackageIconResolver.tokenOverlap(setOf("zapfast"), setOf("zap", "fast")))
+        assertTrue(PackageIconResolver.tokenOverlap(setOf("nearby", "share"), setOf("quick", "share")))
+        assertFalse(PackageIconResolver.tokenOverlap(setOf("unins000"), setOf("zap", "fast")))
+    }
+
+    @Test
+    fun `tokenize drops hash fragments and neutral architecture`() {
+        assertEquals(setOf("netflix"), PackageIconResolver.tokenize("4DF9E0F8.Netflix_neutral"))
+        assertEquals(setOf("microsoft", "gaming", "app"), PackageIconResolver.tokenize("Microsoft.GamingApp_x64"))
     }
 
     @Test

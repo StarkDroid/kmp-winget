@@ -20,7 +20,7 @@ object PackageIconResolver {
         "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages"
 
     private val stopwords = setOf(
-        "x64", "x86", "bit", "version", "ver", "the", "for", "and",
+        "x64", "x86", "bit", "version", "ver", "the", "for", "and", "neutral",
         "inc", "llc", "ltd", "corp", "corporation", "gmbh"
     )
 
@@ -51,11 +51,27 @@ object PackageIconResolver {
         val shortcuts by lazy { loadShortcutCandidates() }
         val wingetPackageCandidates by lazy { loadWinGetPackageCandidates() }
         val scoopCandidates by lazy { loadScoopCandidates() }
-        val msixCandidates by lazy { loadMsixCandidates() }
+        val msixEntries by lazy { loadMsixEntries() }
+        val msixRoots by lazy { msixEntries.associateBy { it.fullName.lowercase() } }
+        val msixCandidates by lazy {
+            msixEntries
+                .filter { it.displayName.isNotBlank() && !it.displayName.startsWith("ms-resource:", ignoreCase = true) }
+                .mapNotNull { entry ->
+                    val tokens = tokenize(entry.displayName)
+                    if (tokens.isEmpty()) null else IconCandidate(tokens) { resolveMsixLogo(entry.rootFolder) }
+                }
+        }
+        val arpById by lazy { arpPackages.associateBy { it.id.lowercase() } }
         val sources = listOf(arpCandidates, shortcuts, wingetPackageCandidates, scoopCandidates, msixCandidates)
 
         val resolved = mutableMapOf<String, String>()
         for (pkg in needsIcon) {
+            val direct = resolveDirectSource(pkg, arpById, msixRoots)
+            if (direct != null) {
+                resolved[pkg.id] = direct
+                continue
+            }
+
             val tokens = tokensOf(pkg)
             if (tokens.isEmpty()) continue
 
@@ -134,7 +150,8 @@ object PackageIconResolver {
         var bestStemSize = Int.MAX_VALUE
         for (file in usable.take(256)) {
             val stemTokens = tokenize(file.nameWithoutExtension)
-            val overlap = stemTokens.intersect(tokens).size
+            val exact = stemTokens.intersect(tokens).size
+            val overlap = if (exact == 0 && tokenOverlap(stemTokens, tokens)) 1 else exact
             if (overlap == 0) continue
             if (overlap > bestScore || (overlap == bestScore && stemTokens.size < bestStemSize)) {
                 best = file
@@ -207,8 +224,14 @@ object PackageIconResolver {
         return candidates
     }
 
-    private fun loadMsixCandidates(): List<IconCandidate> {
-        val candidates = mutableListOf<IconCandidate>()
+    private data class MsixEntry(
+        val fullName: String,
+        val displayName: String,
+        val rootFolder: String
+    )
+
+    private fun loadMsixEntries(): List<MsixEntry> {
+        val entries = mutableListOf<MsixEntry>()
         val packageKeys = try {
             if (!Advapi32Util.registryKeyExists(WinReg.HKEY_CURRENT_USER, MSIX_REPOSITORY)) {
                 emptyList()
@@ -222,24 +245,47 @@ object PackageIconResolver {
         for (packageKey in packageKeys) {
             try {
                 val keyPath = "$MSIX_REPOSITORY\\$packageKey"
-                val displayName = Advapi32Util.registryGetStringValue(
-                    WinReg.HKEY_CURRENT_USER, keyPath, "DisplayName"
-                ).trim()
-                if (displayName.isBlank() || displayName.startsWith("ms-resource:", ignoreCase = true)) continue
-
-                val tokens = tokenize(displayName)
-                if (tokens.isEmpty()) continue
-
                 val rootFolder = Advapi32Util.registryGetStringValue(
                     WinReg.HKEY_CURRENT_USER, keyPath, "PackageRootFolder"
                 )
                 if (rootFolder.isBlank()) continue
 
-                candidates += IconCandidate(tokens) { resolveMsixLogo(rootFolder) }
+                val displayName = try {
+                    Advapi32Util.registryGetStringValue(
+                        WinReg.HKEY_CURRENT_USER, keyPath, "DisplayName"
+                    ).trim()
+                } catch (_: Throwable) {
+                    ""
+                }
+
+                entries += MsixEntry(
+                    fullName = packageKey,
+                    displayName = displayName,
+                    rootFolder = rootFolder
+                )
             } catch (_: Throwable) {
             }
         }
-        return candidates
+        return entries
+    }
+
+    private fun resolveDirectSource(
+        pkg: Package,
+        arpById: Map<String, Package>,
+        msixRoots: Map<String, MsixEntry>
+    ): String? {
+        arpById[pkg.id.lowercase()]?.let { entry ->
+            resolveFromArpEntry(entry)?.let { return it }
+        }
+
+        if (pkg.id.startsWith("MSIX\\", ignoreCase = true)) {
+            val fullName = pkg.id.substringAfter('\\').lowercase()
+            msixRoots[fullName]?.let { entry ->
+                resolveMsixLogo(entry.rootFolder)?.let { return it }
+            }
+        }
+
+        return null
     }
 
     internal fun resolveMsixLogo(rootFolder: String): String? {
@@ -308,7 +354,7 @@ object PackageIconResolver {
 
                 for (dir in dirs) {
                     val dirTokens = tokenize(dir.name)
-                    if (dirTokens.intersect(packageTokens).isEmpty()) continue
+                    if (!tokenOverlap(dirTokens, packageTokens)) continue
 
                     val executables = dir.listFiles { file ->
                         file.isFile && file.extension.equals("exe", ignoreCase = true)
@@ -316,7 +362,7 @@ object PackageIconResolver {
 
                     for (exe in executables) {
                         val stemTokens = tokenize(exe.nameWithoutExtension)
-                        if (stemTokens.intersect(packageTokens).isEmpty()) continue
+                        if (!tokenOverlap(stemTokens, packageTokens)) continue
                         if (remaining <= 0) return null to 0
                         remaining--
 
@@ -337,6 +383,7 @@ object PackageIconResolver {
         val fromName = tokenize(pkg.name)
         val fromId = pkg.id
             .substringAfterLast('\\')
+            .replace(Regex("\\{[0-9A-Fa-f-]{36}}"), " ")
             .split('.', '_', '-')
             .filterNot { part -> part.length >= 12 && part.all { it.isDigit() || it.isUpperCase() } }
             .flatMap { tokenize(it) }
@@ -356,9 +403,17 @@ object PackageIconResolver {
             .lowercase()
             .split(Regex("[^a-z0-9]+"))
             .filter { token ->
-                token.length >= 2 && token.any(Char::isLetter) && token !in stopwords
+                token.length >= 2 &&
+                    token.any(Char::isLetter) &&
+                    token !in stopwords &&
+                    !(token.all { it in "0123456789abcdef" } && token.any(Char::isDigit))
             }
             .toSet()
+
+    internal fun tokenOverlap(a: Set<String>, b: Set<String>): Boolean {
+        if (a.intersect(b).isNotEmpty()) return true
+        return a.any { first -> b.any { second -> first.startsWith(second) || second.startsWith(first) } }
+    }
 
     internal fun matchScore(a: Set<String>, b: Set<String>): Double {
         if (a.isEmpty() || b.isEmpty()) return 0.0
