@@ -883,12 +883,10 @@ class MainViewModel(
                 }
             }
             try {
-                var emissionCount = 0
                 getPackagesUseCase.execute(
                     showUpgradesOnly = false,
                     forceRefresh = forceRefresh
                 ).collect { packages ->
-                    emissionCount++
                     val annotated = packages.map { pkg ->
                         val updateVer = knownUpgradeMap[pkg.id]
                         if (!updateVer.isNullOrBlank() && pkg.availableVersion != updateVer) {
@@ -898,12 +896,8 @@ class MainViewModel(
                         }
                     }
                     val deduplicated = PackageDeduplicator.deduplicate(annotated)
-                    val packagesReady = emissionCount > 1
                     _uiState.update { state ->
-                        state.copy(
-                            allPackages = deduplicated,
-                            isRefreshing = if (packagesReady) false else state.isRefreshing
-                        )
+                        state.copy(allPackages = deduplicated)
                     }
                     updateDisplayedPackages()
                     refreshSystemStats()

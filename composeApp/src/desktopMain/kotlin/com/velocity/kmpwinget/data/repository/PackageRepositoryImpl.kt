@@ -2,6 +2,7 @@ package com.velocity.kmpwinget.data.repository
 
 import com.velocity.kmpwinget.core.Formatting
 import com.velocity.kmpwinget.data.datasource.NativeUninstaller
+import com.velocity.kmpwinget.data.datasource.PackageDiskCache
 import com.velocity.kmpwinget.data.datasource.PackageIconResolver
 import com.velocity.kmpwinget.data.datasource.ProcessRunResult
 import com.velocity.kmpwinget.data.datasource.ProcessRunner
@@ -165,6 +166,12 @@ class PackageRepositoryImpl : IPackageRepository {
         if (cachedPackages.isNotEmpty()) {
             reportLoadProgress("Using cached applications", 0.05f)
             send(cachedPackages)
+        } else if (!forceRefresh) {
+            val savedPackages = PackageDiskCache.load()
+            if (savedPackages.isNotEmpty()) {
+                reportLoadProgress("Showing saved package list", 0.06f)
+                send(savedPackages)
+            }
         }
 
         val registryDeferred = async(Dispatchers.IO) {
@@ -219,6 +226,7 @@ class PackageRepositoryImpl : IPackageRepository {
             val prepared = prepareUpdatePlans(enriched)
             reportLoadProgress("Packages ready", 1f)
             cachedPackages = prepared
+            PackageDiskCache.save(prepared)
             send(prepared)
         } else if (cachedPackages.isNotEmpty()) {
             reportLoadProgress("Packages ready", 1f)
