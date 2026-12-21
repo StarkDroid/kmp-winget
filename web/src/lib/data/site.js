@@ -17,7 +17,7 @@ export const SITE = {
 	author: 'Trishiraj',
 	authorUrl: 'https://github.com/StarkDroid',
 	scoopPackage: 'kmpwinget',
-	version: '2.6.0'
+	version: '2.6.1'
 };
 
 export const scoopCommands = `scoop bucket add starkdroid ${SITE.scoopBucket}\nscoop install ${SITE.scoopPackage}`;
