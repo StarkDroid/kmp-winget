@@ -5,7 +5,13 @@ import com.sun.jna.platform.win32.WinReg
 import com.velocity.kmpwinget.domain.model.Package
 import com.velocity.kmpwinget.platform.WindowsFileVersionInfo
 import com.velocity.kmpwinget.platform.WindowsIconLoader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 object PackageIconResolver {
 
@@ -15,6 +21,8 @@ object PackageIconResolver {
     private const val MAX_SCOOP_APPS = 300
     private const val MAX_PROGRAM_DIRS = 120
     private const val PROGRAM_DIR_EXE_BUDGET = 400
+    private const val ICON_RESOLVE_CONCURRENCY = 6
+    private const val SOURCE_CACHE_TTL_MS = 5 * 60 * 1000L
 
     private const val MSIX_REPOSITORY =
         "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages"
@@ -35,13 +43,44 @@ object PackageIconResolver {
         val resolve: () -> String?
     )
 
-    fun enrich(
+    private class TtlCache<T>(private val ttlMs: Long, private val loader: () -> T) {
+        @Volatile
+        private var loadedAt: Long = 0L
+
+        @Volatile
+        private var value: T? = null
+
+        fun get(): T {
+            val cached = value
+            if (cached != null && System.currentTimeMillis() - loadedAt < ttlMs) return cached
+            return synchronized(this) {
+                val current = value
+                if (current != null && System.currentTimeMillis() - loadedAt < ttlMs) {
+                    current
+                } else {
+                    loader().also {
+                        value = it
+                        loadedAt = System.currentTimeMillis()
+                    }
+                }
+            }
+        }
+    }
+
+    private val shortcutCache = TtlCache(SOURCE_CACHE_TTL_MS) { loadShortcutCandidates() }
+    private val wingetPackageCache = TtlCache(SOURCE_CACHE_TTL_MS) { loadWinGetPackageCandidates() }
+    private val scoopCache = TtlCache(SOURCE_CACHE_TTL_MS) { loadScoopCandidates() }
+    private val msixCache = TtlCache(SOURCE_CACHE_TTL_MS) { loadMsixEntries() }
+    private val programDirCache = TtlCache(SOURCE_CACHE_TTL_MS) { loadProgramDirs() }
+    private val msixLogoCache = ConcurrentHashMap<String, String>()
+
+    suspend fun enrich(
         packages: List<Package>,
         arpPackages: List<Package>,
         onProgress: ((stage: String, fraction: Float) -> Unit)? = null
-    ): List<Package> {
+    ): List<Package> = coroutineScope {
         val needsIcon = packages.filter { !hasUsableIcon(it) }
-        if (needsIcon.isEmpty()) return packages
+        if (needsIcon.isEmpty()) return@coroutineScope packages
 
         val arpCandidates = arpPackages
             .filter {
@@ -52,10 +91,10 @@ object PackageIconResolver {
             }
             .map { entry -> IconCandidate(tokensOf(entry)) { resolveFromArpEntry(entry) } }
 
-        val shortcuts by lazy { loadShortcutCandidates() }
-        val wingetPackageCandidates by lazy { loadWinGetPackageCandidates() }
-        val scoopCandidates by lazy { loadScoopCandidates() }
-        val msixEntries by lazy { loadMsixEntries() }
+        val shortcuts by lazy { shortcutCache.get() }
+        val wingetPackageCandidates by lazy { wingetPackageCache.get() }
+        val scoopCandidates by lazy { scoopCache.get() }
+        val msixEntries by lazy { msixCache.get() }
         val msixRoots by lazy { msixEntries.associateBy { it.fullName.lowercase() } }
         val msixCandidates by lazy {
             msixEntries
@@ -66,46 +105,38 @@ object PackageIconResolver {
                 }
         }
         val arpById by lazy { arpPackages.associateBy { it.id.lowercase() } }
-        val sources = listOf(arpCandidates, shortcuts, wingetPackageCandidates, scoopCandidates, msixCandidates)
+        val sources by lazy {
+            listOf(arpCandidates, shortcuts, wingetPackageCandidates, scoopCandidates, msixCandidates)
+        }
 
-        val resolved = mutableMapOf<String, String>()
+        val resolved = ConcurrentHashMap<String, String>()
+        val processed = AtomicInteger()
         val total = needsIcon.size
-        for ((index, pkg) in needsIcon.withIndex()) {
-            onProgress?.invoke(
-                "Collecting application icons (${index + 1}/$total)",
-                0.85f * (index + 1) / total
-            )
-            val direct = resolveDirectSource(pkg, arpById, msixRoots)
-            if (direct != null) {
-                resolved[pkg.id] = direct
-                continue
-            }
 
-            val tokens = tokensOf(pkg)
-            if (tokens.isEmpty()) continue
-
-            var bestScore = 0.0
-            var bestResolve: (() -> String?)? = null
-            for (source in sources) {
-                for (candidate in source) {
-                    val score = matchScore(tokens, candidate.tokens)
-                    if (score > bestScore) {
-                        bestScore = score
-                        bestResolve = candidate.resolve
+        needsIcon.chunked(ICON_RESOLVE_CONCURRENCY).forEach { chunk ->
+            chunk.map { pkg ->
+                async(Dispatchers.IO) {
+                    val direct = resolveDirectSource(pkg, arpById, msixRoots)
+                    val path = direct ?: run {
+                        val tokens = tokensOf(pkg)
+                        if (tokens.isEmpty()) null else bestResolve(tokens, sources)?.invoke()
                     }
-                }
-            }
+                    if (!path.isNullOrBlank()) resolved[pkg.id] = path
 
-            if (bestScore >= MIN_MATCH_SCORE) {
-                bestResolve?.invoke()?.takeIf { it.isNotBlank() }?.let { resolved[pkg.id] = it }
-            }
+                    val done = processed.incrementAndGet()
+                    onProgress?.invoke(
+                        "Collecting application icons ($done/$total)",
+                        0.85f * done / total
+                    )
+                }
+            }.awaitAll()
         }
 
         var exeBudget = PROGRAM_DIR_EXE_BUDGET
         var attempted = 0
-        val unresolvedCount = needsIcon.count { it.id !in resolved }
+        val unresolvedCount = needsIcon.count { !resolved.containsKey(it.id) }
         for (pkg in needsIcon) {
-            if (pkg.id in resolved || exeBudget <= 0) continue
+            if (resolved.containsKey(pkg.id) || exeBudget <= 0) continue
             val tokens = tokensOf(pkg)
             if (tokens.isEmpty()) continue
 
@@ -120,10 +151,28 @@ object PackageIconResolver {
             if (path != null) resolved[pkg.id] = path
         }
 
-        if (resolved.isEmpty()) return packages
-        return packages.map { pkg ->
+        if (resolved.isEmpty()) return@coroutineScope packages
+        packages.map { pkg ->
             resolved[pkg.id]?.let { pkg.copy(iconPath = it) } ?: pkg
         }
+    }
+
+    private fun bestResolve(
+        tokens: Set<String>,
+        sources: List<List<IconCandidate>>
+    ): (() -> String?)? {
+        var bestScore = 0.0
+        var bestResolve: (() -> String?)? = null
+        for (source in sources) {
+            for (candidate in source) {
+                val score = matchScore(tokens, candidate.tokens)
+                if (score > bestScore) {
+                    bestScore = score
+                    bestResolve = candidate.resolve
+                }
+            }
+        }
+        return if (bestScore >= MIN_MATCH_SCORE) bestResolve else null
     }
 
     private fun hasUsableIcon(pkg: Package): Boolean {
@@ -307,6 +356,8 @@ object PackageIconResolver {
     }
 
     internal fun resolveMsixLogo(rootFolder: String): String? {
+        msixLogoCache[rootFolder]?.let { return it }
+
         val root = File(rootFolder)
         val manifest = File(root, "AppxManifest.xml")
         if (!manifest.isFile) return null
@@ -321,7 +372,7 @@ object PackageIconResolver {
             ?: Regex("<Logo>([^<]+)</Logo>").find(text)?.groupValues?.get(1)
             ?: return null
 
-        return bestLogoVariant(root, relativeLogo)
+        return bestLogoVariant(root, relativeLogo)?.also { msixLogoCache[rootFolder] = it }
     }
 
     internal fun bestLogoVariant(root: File, relativeLogo: String): String? {
@@ -357,40 +408,48 @@ object PackageIconResolver {
         System.getenv("LOCALAPPDATA")?.let { File(it, "Programs") }
     ).filter { it.isDirectory }
 
+    private data class ProgramDir(val directory: File, val tokens: Set<String>)
+
+    private fun loadProgramDirs(): List<ProgramDir> {
+        val dirs = mutableListOf<ProgramDir>()
+        for (root in programRoots()) {
+            val topDirs = root.listFiles()?.filter { it.isDirectory }?.take(MAX_PROGRAM_DIRS) ?: continue
+            for (top in topDirs) {
+                addProgramDir(dirs, top)
+                top.listFiles()?.filter { it.isDirectory }?.take(48)?.forEach { addProgramDir(dirs, it) }
+            }
+        }
+        return dirs
+    }
+
+    private fun addProgramDir(target: MutableList<ProgramDir>, dir: File) {
+        val tokens = tokenize(dir.name)
+        if (tokens.isNotEmpty()) target += ProgramDir(dir, tokens)
+    }
+
     private fun resolveFromProgramFiles(
         packageTokens: Set<String>,
         budget: Int
     ): Pair<String?, Int> {
         var remaining = budget
-        for (root in programRoots()) {
-            val topDirs = root.listFiles()?.filter { it.isDirectory }?.take(MAX_PROGRAM_DIRS) ?: continue
-            for (top in topDirs) {
-                val dirs = buildList {
-                    add(top)
-                    top.listFiles()?.filter { it.isDirectory }?.take(48)?.let { addAll(it) }
-                }
+        for (entry in programDirCache.get()) {
+            if (!tokenOverlap(entry.tokens, packageTokens)) continue
 
-                for (dir in dirs) {
-                    val dirTokens = tokenize(dir.name)
-                    if (!tokenOverlap(dirTokens, packageTokens)) continue
+            val executables = entry.directory.listFiles { file ->
+                file.isFile && file.extension.equals("exe", ignoreCase = true)
+            }?.take(10) ?: continue
 
-                    val executables = dir.listFiles { file ->
-                        file.isFile && file.extension.equals("exe", ignoreCase = true)
-                    }?.take(10) ?: continue
+            for (exe in executables) {
+                val stemTokens = tokenize(exe.nameWithoutExtension)
+                if (!tokenOverlap(stemTokens, packageTokens)) continue
+                if (remaining <= 0) return null to 0
+                remaining--
 
-                    for (exe in executables) {
-                        val stemTokens = tokenize(exe.nameWithoutExtension)
-                        if (!tokenOverlap(stemTokens, packageTokens)) continue
-                        if (remaining <= 0) return null to 0
-                        remaining--
-
-                        val productTokens = WindowsFileVersionInfo.readProductNames(exe)
-                            .flatMap { tokenize(it) }
-                            .toSet()
-                        if (matchScore(packageTokens, productTokens) >= SUBSET_SCORE) {
-                            return exe.absolutePath to remaining
-                        }
-                    }
+                val productTokens = WindowsFileVersionInfo.readProductNames(exe)
+                    .flatMap { tokenize(it) }
+                    .toSet()
+                if (matchScore(packageTokens, productTokens) >= SUBSET_SCORE) {
+                    return exe.absolutePath to remaining
                 }
             }
         }

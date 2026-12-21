@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
@@ -59,6 +60,13 @@ class PackageRepositoryImpl : IPackageRepository {
     override val loadProgress: StateFlow<PackageLoadProgress> = _loadProgress.asStateFlow()
 
     private fun reportLoadProgress(stage: String, fraction: Float) {
+        val clamped = fraction.coerceIn(0f, 1f)
+        _loadProgress.update { current ->
+            if (clamped >= current.fraction) PackageLoadProgress(stage = stage, fraction = clamped) else current
+        }
+    }
+
+    private fun resetLoadProgress(stage: String, fraction: Float) {
         _loadProgress.value = PackageLoadProgress(stage = stage, fraction = fraction.coerceIn(0f, 1f))
     }
 
@@ -144,31 +152,38 @@ class PackageRepositoryImpl : IPackageRepository {
         }
     }
 
-    override fun getInstalledPackages(forceRefresh: Boolean): Flow<List<Package>> = flow {
-        reportLoadProgress("Preparing package scan", 0.02f)
+    override fun getInstalledPackages(forceRefresh: Boolean): Flow<List<Package>> = channelFlow {
+        resetLoadProgress("Preparing package scan", 0.02f)
 
         if (!forceRefresh && cachedPackages.isNotEmpty()) {
             reportLoadProgress("Loading cached packages", 1f)
-            emit(cachedPackages)
-            return@flow
+            send(cachedPackages)
+            return@channelFlow
         }
 
         var fastRegistryApps: List<Package> = emptyList()
         if (cachedPackages.isNotEmpty()) {
             reportLoadProgress("Using cached applications", 0.05f)
-            emit(cachedPackages)
-        } else {
-            reportLoadProgress("Scanning the Windows registry", 0.05f)
-            fastRegistryApps = WindowsRegistryScanner.scanInstalledApps()
-            reportLoadProgress("Installed applications found", 0.15f)
-            if (fastRegistryApps.isNotEmpty()) {
-                emit(PackageDeduplicator.deduplicate(fastRegistryApps))
-            }
+            send(cachedPackages)
         }
 
-        reportLoadProgress("Reading the WinGet package list", 0.18f)
-        val result = WinGetExecutor.execute("list", "--accept-source-agreements", "--disable-interactivity")
+        val registryDeferred = async(Dispatchers.IO) {
+            if (cachedPackages.isNotEmpty()) return@async emptyList<Package>()
+            reportLoadProgress("Scanning the Windows registry", 0.05f)
+            WindowsRegistryScanner.scanInstalledApps()
+        }
+        val wingetDeferred = async(Dispatchers.IO) {
+            reportLoadProgress("Reading the WinGet package list", 0.18f)
+            WinGetExecutor.execute("list", "--accept-source-agreements", "--disable-interactivity")
+        }
 
+        fastRegistryApps = registryDeferred.await()
+        if (fastRegistryApps.isNotEmpty()) {
+            reportLoadProgress("Installed applications found", 0.15f)
+            send(PackageDeduplicator.deduplicate(fastRegistryApps))
+        }
+
+        val result = wingetDeferred.await()
         reportLoadProgress("Parsing the WinGet package list", 0.55f)
         val packages = WinGetParser.parseListOutput(result.stdout)
 
@@ -204,10 +219,10 @@ class PackageRepositoryImpl : IPackageRepository {
             val prepared = prepareUpdatePlans(enriched)
             reportLoadProgress("Packages ready", 1f)
             cachedPackages = prepared
-            emit(prepared)
+            send(prepared)
         } else if (cachedPackages.isNotEmpty()) {
             reportLoadProgress("Packages ready", 1f)
-            emit(cachedPackages)
+            send(cachedPackages)
         } else {
             reportLoadProgress("Packages ready", 1f)
         }
