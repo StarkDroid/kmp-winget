@@ -126,7 +126,7 @@ fun AppHeaderIsland(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = AppIcons.SystemUpdateAlt,
+                imageVector = AppIcons.CloudDownload,
                 contentDescription = "Check for app updates",
                 modifier = Modifier.size(18.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant

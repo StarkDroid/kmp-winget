@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,17 +46,23 @@ fun PackageTableRow(
     onSelect: () -> Unit,
     onInspect: () -> Unit,
     onUpgrade: () -> Unit,
-    onUninstall: () -> Unit
+    onUninstall: () -> Unit,
+    isPackagesLoading: Boolean = false
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
 
     var appIcon by remember(pkg.iconPath) { mutableStateOf<ImageBitmap?>(null) }
+    var isLoadingIcon by remember(pkg.iconPath) { mutableStateOf(!pkg.iconPath.isNullOrBlank()) }
     LaunchedEffect(pkg.iconPath) {
-        if (!pkg.iconPath.isNullOrBlank()) {
-            appIcon = WindowsIconLoader.loadIcon(pkg.iconPath)
+        val path = pkg.iconPath
+        if (!path.isNullOrBlank()) {
+            appIcon = WindowsIconLoader.loadIcon(path)
         }
+        isLoadingIcon = false
     }
+
+    val showIconLoader = isLoadingIcon || (isPackagesLoading && appIcon == null)
 
     val initial = pkg.name.firstOrNull()?.uppercaseChar()?.toString() ?: "P"
     val avatarGradient = remember { getAvatarGradient() }
@@ -107,21 +114,31 @@ fun PackageTableRow(
                 contentAlignment = Alignment.Center
             ) {
                 val icon = appIcon
-                if (icon != null) {
-                    Image(
-                        bitmap = icon,
-                        contentDescription = pkg.name,
-                        modifier = Modifier.size(32.dp)
-                    )
-                } else {
-                    Text(
-                        text = initial,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            fontSize = 14.sp
+                when {
+                    icon != null -> {
+                        Image(
+                            bitmap = icon,
+                            contentDescription = pkg.name,
+                            modifier = Modifier.size(32.dp)
                         )
-                    )
+                    }
+                    showIconLoader -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
+                    }
+                    else -> {
+                        Text(
+                            text = initial,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                fontSize = 14.sp
+                            )
+                        )
+                    }
                 }
             }
 

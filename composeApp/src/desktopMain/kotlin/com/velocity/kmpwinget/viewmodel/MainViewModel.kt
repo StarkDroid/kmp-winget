@@ -65,7 +65,7 @@ class MainViewModel(
     private var queueWorkerJob: Job? = null
     private var telemetryJob: Job? = null
     private var detailsJob: Job? = null
-    private var cleanupJob: Job? = null
+    private val cleanupJobs = mutableMapOf<CleanupMode, Job>()
     private var uninstallDataJob: Job? = null
 
     private val knownUpgradeMap = mutableMapOf<String, String>()
@@ -356,7 +356,6 @@ class MainViewModel(
                 _uiState.update { it.copy(appUpdateError = null) }
             }
             is MainUiIntent.ChangeCleanupMode -> {
-                cancelCleanupScan(announce = false)
                 _uiState.update { state ->
                     state.copy(
                         cleanup = state.cleanup.copy(
@@ -370,7 +369,7 @@ class MainViewModel(
                 }
             }
             is MainUiIntent.SelectCleanupDrive -> {
-                cancelCleanupScan(announce = false)
+                cancelCleanupScan(CleanupMode.EMPTY_FOLDERS, announce = false)
                 _uiState.update { state ->
                     val previousEmptyIds = state.cleanup.emptyFolderItems.map { it.id }.toSet()
                     state.copy(
@@ -379,7 +378,7 @@ class MainViewModel(
                             emptyFolderItems = emptyList(),
                             selectedIds = state.cleanup.selectedIds - previousEmptyIds,
                             safetyFilter = null,
-                            hasScannedEmptyFolders = false,
+                            modeScans = state.cleanup.modeScans - CleanupMode.EMPTY_FOLDERS,
                             resultMessage = null,
                             resultIsError = false
                         )
@@ -490,19 +489,33 @@ class MainViewModel(
     }
 
     private fun cancelCleanupScan(announce: Boolean) {
-        val wasScanning = _uiState.value.cleanup.isScanning
-        cleanupJob?.cancel()
-        cleanupJob = null
+        cancelCleanupScan(_uiState.value.cleanup.mode, announce)
+    }
+
+    private fun cancelCleanupScan(mode: CleanupMode, announce: Boolean) {
+        val job = cleanupJobs[mode]
+        val wasScanning = job?.isActive == true
+        job?.cancel()
+        cleanupJobs.remove(mode)
         if (!wasScanning) return
 
         _uiState.update { state ->
+            val scan = state.cleanup.modeScan(mode)
             state.copy(
                 cleanup = state.cleanup.copy(
-                    isScanning = false,
-                    scanPercent = null,
-                    scanStatus = if (announce) "Scan cancelled." else "Scan stopped.",
-                    resultMessage = if (announce) "Cleanup scan cancelled." else state.cleanup.resultMessage,
-                    resultIsError = false
+                    modeScans = state.cleanup.modeScans + (
+                        mode to scan.copy(
+                            isScanning = false,
+                            percent = null,
+                            status = if (announce) "Scan cancelled." else "Scan stopped."
+                        )
+                        ),
+                    resultMessage = if (announce && state.cleanup.mode == mode) {
+                        "Cleanup scan cancelled."
+                    } else {
+                        state.cleanup.resultMessage
+                    },
+                    resultIsError = if (announce && state.cleanup.mode == mode) false else state.cleanup.resultIsError
                 )
             )
         }
@@ -510,10 +523,12 @@ class MainViewModel(
 
     private fun scanCleanup() {
         val current = _uiState.value.cleanup
-        if (current.isScanning || current.isDeleting) return
+        if (current.isDeleting) return
+
+        val mode = current.mode
+        if (cleanupJobs[mode]?.isActive == true) return
 
         ensureCleanupDrive()
-        val mode = current.mode
         val drive = _uiState.value.cleanup.selectedDriveRoot ?: "C:\\"
 
         if ((mode == CleanupMode.LEFTOVER_APPDATA || mode == CleanupMode.LEFTOVER_DRIVERS) &&
@@ -530,18 +545,17 @@ class MainViewModel(
             return
         }
 
-        cleanupJob?.cancel()
         _uiState.update { state ->
+            val scan = state.cleanup.modeScan(mode)
             state.copy(
                 cleanup = state.cleanup.copy(
-                    isScanning = true,
-                    scanPercent = 0,
-                    scanStatus = when (mode) {
-                        CleanupMode.LEFTOVER_APPDATA -> "Looking for leftover app data..."
-                        CleanupMode.EMPTY_FOLDERS -> "Searching $drive for empty folder chains..."
-                        CleanupMode.REGISTRY_CLEANING -> "Scanning registry references..."
-                        CleanupMode.LEFTOVER_DRIVERS -> "Scanning driver packages and services..."
-                    },
+                    modeScans = state.cleanup.modeScans + (
+                        mode to scan.copy(
+                            isScanning = true,
+                            percent = 0,
+                            status = cleanupScanStartStatus(mode, drive)
+                        )
+                        ),
                     selectedIds = emptySet(),
                     resultMessage = null,
                     resultIsError = false
@@ -549,7 +563,7 @@ class MainViewModel(
             )
         }
 
-        cleanupJob = viewModelScope.launch {
+        cleanupJobs[mode] = viewModelScope.launch {
             try {
                 val items = when (mode) {
                     CleanupMode.LEFTOVER_APPDATA -> cleanupUseCase.findLeftoverAppData(
@@ -557,73 +571,71 @@ class MainViewModel(
                         driverProviders = _uiState.value.drivers.mapNotNull { driver ->
                             driver.providerName.takeIf { it.isNotBlank() }
                         },
-                        onProgress = ::updateCleanupStatus
+                        onProgress = { progress -> updateCleanupStatus(mode, progress) }
                     )
                     CleanupMode.EMPTY_FOLDERS -> cleanupUseCase.findEmptyFolderChains(
                         driveRoot = drive,
-                        onProgress = ::updateCleanupStatus
+                        onProgress = { progress -> updateCleanupStatus(mode, progress) }
                     )
                     CleanupMode.REGISTRY_CLEANING -> cleanupUseCase.findRegistryIssues(
-                        onProgress = ::updateCleanupStatus
+                        onProgress = { progress -> updateCleanupStatus(mode, progress) }
                     )
                     CleanupMode.LEFTOVER_DRIVERS -> cleanupUseCase.findDriverLeftovers(
                         packages = _uiState.value.allPackages,
-                        onProgress = ::updateCleanupStatus
+                        onProgress = { progress -> updateCleanupStatus(mode, progress) }
                     )
                 }
 
                 _uiState.update { state ->
-                    if (state.cleanup.mode != mode) return@update state
-                    val updated = when (mode) {
-                        CleanupMode.LEFTOVER_APPDATA -> state.cleanup.copy(
-                            leftoverItems = items,
-                            hasScannedLeftovers = true
-                        )
-                        CleanupMode.EMPTY_FOLDERS -> state.cleanup.copy(
-                            emptyFolderItems = items,
-                            hasScannedEmptyFolders = true
-                        )
-                        CleanupMode.REGISTRY_CLEANING -> state.cleanup.copy(
-                            registryItems = items,
-                            hasScannedRegistry = true
-                        )
-                        CleanupMode.LEFTOVER_DRIVERS -> state.cleanup.copy(
-                            driverItems = items,
-                            hasScannedDrivers = true
-                        )
-                    }
                     val safeCount = items.count { it.safety == CleanupSafety.SAFE }
+                    val summary = if (items.isEmpty()) {
+                        "No cleanup candidates found."
+                    } else {
+                        "Found ${items.size} cleanup candidate${if (items.size == 1) "" else "s"}; " +
+                            "$safeCount marked safe to remove."
+                    }
                     state.copy(
-                        cleanup = updated.copy(
-                            isScanning = false,
-                            scanPercent = 100,
-                            scanStatus = if (items.isEmpty()) {
-                                "No cleanup candidates found."
-                            } else {
-                                "Found ${items.size} cleanup candidate${if (items.size == 1) "" else "s"}; " +
-                                    "$safeCount marked safe to remove."
-                            }
-                        )
+                        cleanup = state.cleanup
+                            .withItems(mode, items)
+                            .copy(
+                                modeScans = state.cleanup.modeScans + (
+                                    mode to CleanupModeScan(
+                                        isScanning = false,
+                                        status = summary,
+                                        percent = 100,
+                                        hasScanned = true
+                                    )
+                                    )
+                            )
                     )
                 }
             } catch (e: CancellationException) {
                 _uiState.update { state ->
+                    val scan = state.cleanup.modeScan(mode)
                     state.copy(
                         cleanup = state.cleanup.copy(
-                            isScanning = false,
-                            scanPercent = null
+                            modeScans = state.cleanup.modeScans + (
+                                mode to scan.copy(isScanning = false, percent = null)
+                                )
                         )
                     )
                 }
                 throw e
             } catch (e: Exception) {
                 _uiState.update { state ->
+                    val scan = state.cleanup.modeScan(mode)
+                    val isActiveMode = state.cleanup.mode == mode
                     state.copy(
                         cleanup = state.cleanup.copy(
-                            isScanning = false,
-                            scanPercent = null,
-                            resultMessage = "Cleanup scan failed: ${e.message ?: "Unknown error"}",
-                            resultIsError = true
+                            modeScans = state.cleanup.modeScans + (
+                                mode to scan.copy(isScanning = false, percent = null)
+                                ),
+                            resultMessage = if (isActiveMode) {
+                                "Cleanup scan failed: ${e.message ?: "Unknown error"}"
+                            } else {
+                                state.cleanup.resultMessage
+                            },
+                            resultIsError = if (isActiveMode) true else state.cleanup.resultIsError
                         )
                     )
                 }
@@ -631,18 +643,25 @@ class MainViewModel(
         }
     }
 
-    private fun updateCleanupStatus(progress: CleanupScanProgress) {
+    private fun cleanupScanStartStatus(mode: CleanupMode, drive: String): String = when (mode) {
+        CleanupMode.LEFTOVER_APPDATA -> "Looking for leftover app data..."
+        CleanupMode.EMPTY_FOLDERS -> "Searching $drive for empty folder chains..."
+        CleanupMode.REGISTRY_CLEANING -> "Scanning registry references..."
+        CleanupMode.LEFTOVER_DRIVERS -> "Scanning driver packages and services..."
+    }
+
+    private fun updateCleanupStatus(mode: CleanupMode, progress: CleanupScanProgress) {
         _uiState.update { state ->
-            if (state.cleanup.isScanning) {
-                state.copy(
-                    cleanup = state.cleanup.copy(
-                        scanStatus = progress.status,
-                        scanPercent = progress.percent
-                    )
+            val scan = state.cleanup.modeScan(mode)
+            if (!scan.isScanning) return@update state
+
+            state.copy(
+                cleanup = state.cleanup.copy(
+                    modeScans = state.cleanup.modeScans + (
+                        mode to scan.copy(status = progress.status, percent = progress.percent)
+                        )
                 )
-            } else {
-                state
-            }
+            )
         }
     }
 
@@ -665,7 +684,7 @@ class MainViewModel(
                 val report = cleanupUseCase.deleteItems(selected) { status ->
                     _uiState.update { state ->
                         if (state.cleanup.isDeleting) {
-                            state.copy(cleanup = state.cleanup.copy(scanStatus = status))
+                            state.copy(cleanup = state.cleanup.copy(deleteStatus = status))
                         } else {
                             state
                         }
@@ -713,7 +732,7 @@ class MainViewModel(
                             driverItems = state.cleanup.driverItems.filterNot { it.id in deletedIds },
                             selectedIds = state.cleanup.selectedIds - deletedIds,
                             isDeleting = false,
-                            scanStatus = "Cleanup complete.",
+                            deleteStatus = "",
                             resultMessage = message,
                             resultIsError = report.failed.isNotEmpty()
                         )
@@ -842,13 +861,32 @@ class MainViewModel(
 
         packagesJob?.cancel()
         packagesJob = viewModelScope.launch {
+            val progressJob = launch {
+                getPackagesUseCase.loadProgress.collect { progress ->
+                    _uiState.update { state ->
+                        val updatePhaseActive = state.isCheckingUpdates && state.updateScanProgress < 0.4f
+                        state.copy(
+                            packageLoadProgress = progress.fraction,
+                            packageLoadStage = progress.stage,
+                            updateScanProgress = if (updatePhaseActive) {
+                                (progress.fraction * 0.4f).coerceIn(0f, 0.4f)
+                            } else {
+                                state.updateScanProgress
+                            },
+                            updateScanStage = if (updatePhaseActive) {
+                                progress.stage
+                            } else {
+                                state.updateScanStage
+                            }
+                        )
+                    }
+                }
+            }
             try {
-                var emissionCount = 0
                 getPackagesUseCase.execute(
                     showUpgradesOnly = false,
                     forceRefresh = forceRefresh
                 ).collect { packages ->
-                    emissionCount++
                     val annotated = packages.map { pkg ->
                         val updateVer = knownUpgradeMap[pkg.id]
                         if (!updateVer.isNullOrBlank() && pkg.availableVersion != updateVer) {
@@ -858,18 +896,8 @@ class MainViewModel(
                         }
                     }
                     val deduplicated = PackageDeduplicator.deduplicate(annotated)
-                    val packagesReady = emissionCount > 1
                     _uiState.update { state ->
-                        state.copy(
-                            allPackages = deduplicated,
-                            isRefreshing = if (packagesReady) false else state.isRefreshing,
-                            packageLoadProgress = if (packagesReady) 1f else 0.35f,
-                            packageLoadStage = if (packagesReady) {
-                                "Packages ready"
-                            } else {
-                                "Reading the WinGet package list"
-                            }
-                        )
+                        state.copy(allPackages = deduplicated)
                     }
                     updateDisplayedPackages()
                     refreshSystemStats()
@@ -892,6 +920,8 @@ class MainViewModel(
                         operationResult = OperationResult.Error("Failed to load packages: ${e.message}")
                     )
                 }
+            } finally {
+                progressJob.cancel()
             }
         }
 

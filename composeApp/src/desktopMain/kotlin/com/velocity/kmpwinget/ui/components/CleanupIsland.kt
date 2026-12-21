@@ -103,7 +103,7 @@ fun CleanupIsland(
 
             if (state.isScanning || state.isDeleting) {
                 CleanupProgressStrip(
-                    status = state.scanStatus,
+                    status = if (state.isDeleting) state.deleteStatus else state.scanStatus,
                     percent = state.scanPercent,
                     isDeleting = state.isDeleting,
                     isDarkMode = isDarkMode
@@ -221,7 +221,7 @@ private fun CleanupToolbar(
     onSelectSafe: () -> Unit,
     onSafetyFilterChange: (com.velocity.kmpwinget.domain.model.CleanupSafety?) -> Unit
 ) {
-    val busy = state.isScanning || state.isDeleting
+    val busy = state.isDeleting
 
     Column(
         modifier = Modifier
@@ -328,6 +328,7 @@ private fun CleanupToolbar(
                 CleanupModeChip(
                     mode = mode,
                     isSelected = state.mode == mode,
+                    isScanning = state.modeScan(mode).isScanning,
                     isDarkMode = isDarkMode,
                     onClick = { if (!busy) onModeChange(mode) }
                 )
@@ -483,6 +484,7 @@ private fun SafetyFilterToggle(
 private fun CleanupModeChip(
     mode: CleanupMode,
     isSelected: Boolean,
+    isScanning: Boolean,
     isDarkMode: Boolean,
     onClick: () -> Unit
 ) {
@@ -496,17 +498,31 @@ private fun CleanupModeChip(
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        Text(
-            text = mode.title,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (isSelected) {
-                    if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (isScanning) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(10.dp),
+                    strokeWidth = 1.5.dp,
+                    color = if (isSelected) {
+                        if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = mode.title,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isSelected) {
+                        if (isDarkMode) AppColors.primaryDark else AppColors.primaryLight
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
             )
-        )
+        }
     }
 }
 
