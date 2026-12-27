@@ -1,5 +1,6 @@
 package com.velocity.kmpwinget.data.repository
 
+import com.velocity.kmpwinget.data.datasource.MsixInstallationDetector
 import com.velocity.kmpwinget.domain.model.Package
 import com.velocity.kmpwinget.domain.model.PackageSource
 import com.velocity.kmpwinget.domain.model.PackageUpdatePlan
@@ -28,6 +29,16 @@ class PackageUpdateVerificationTest {
         assertFalse(isUpgradeVerified(null, null, "2.47.1"))
         assertFalse(isUpgradeVerified("Unknown", null, "2.47.1"))
         assertTrue(isUpgradeVerified("1.0", null, ""))
+    }
+
+    @Test
+    fun `installer technology mismatch is recognized in winget output`() {
+        assertTrue(
+            isInstallerTechnologyMismatch(
+                "A newer version was found, but the install technology is different from the current version installed."
+            )
+        )
+        assertFalse(isInstallerTechnologyMismatch("Successfully installed"))
     }
 
     @Test
@@ -152,6 +163,72 @@ class PackageUpdateVerificationTest {
         val merged = PackageDeduplicator.deduplicate(listOf(winget, local)).single()
         assertEquals(plan, merged.updatePlan)
         assertEquals("AMD.AMDSoftwareCloudEdition", merged.id)
+    }
+
+    @Test
+    fun `planner replaces MSIX install when winget catalog uses a different installer`() {
+        val localSend = pkg("LocalSend.LocalSend", PackageSource.WINGET, name = "LocalSend")
+            .copy(availableVersion = "1.19.1")
+
+        val replace = PackageUpdatePlanner.plan(
+            pkg = localSend,
+            catalogName = "LocalSend",
+            installedAsMsix = true,
+            catalogInstallerType = "inno"
+        )
+        assertEquals(PackageUpdateSource.WINGET_REPLACE, replace.source)
+        assertEquals("LocalSend.LocalSend", replace.targetId)
+        assertEquals("install", replace.wingetVerb)
+        assertEquals("winget replace", replace.description)
+
+        val sameTech = PackageUpdatePlanner.plan(
+            pkg = localSend,
+            catalogName = "LocalSend",
+            installedAsMsix = true,
+            catalogInstallerType = "msix"
+        )
+        assertEquals(PackageUpdateSource.WINGET_SILENT, sameTech.source)
+        assertEquals("upgrade", sameTech.wingetVerb)
+
+        val unknownTech = PackageUpdatePlanner.plan(
+            pkg = localSend,
+            catalogName = "LocalSend",
+            installedAsMsix = true,
+            catalogInstallerType = null
+        )
+        assertEquals(PackageUpdateSource.WINGET_SILENT, unknownTech.source)
+    }
+
+    @Test
+    fun `MSIX detector ignores helper packages and matches the main package`() {
+        assertFalse(
+            MsixInstallationDetector.isInstalledAsMsix(
+                installedNames = setOf("LocalSend MSIX Helper"),
+                pkgName = "LocalSend",
+                catalogName = "LocalSend"
+            )
+        )
+        assertTrue(
+            MsixInstallationDetector.isInstalledAsMsix(
+                installedNames = setOf("LocalSend"),
+                pkgName = "LocalSend",
+                catalogName = "LocalSend"
+            )
+        )
+        assertTrue(
+            MsixInstallationDetector.isInstalledAsMsix(
+                installedNames = setOf("LocalSend version 1.14.0.0"),
+                pkgName = "LocalSend version 1.14.0.0",
+                catalogName = "LocalSend"
+            )
+        )
+        assertFalse(
+            MsixInstallationDetector.isInstalledAsMsix(
+                installedNames = emptySet(),
+                pkgName = "LocalSend",
+                catalogName = "LocalSend"
+            )
+        )
     }
 
     @Test
