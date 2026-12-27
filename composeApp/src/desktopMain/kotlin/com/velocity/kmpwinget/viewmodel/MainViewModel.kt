@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.velocity.kmpwinget.core.BuildConfig
 import com.velocity.kmpwinget.core.Formatting
+import com.velocity.kmpwinget.data.datasource.NativeUninstaller
 import com.velocity.kmpwinget.domain.model.BackgroundQueueState
 import com.velocity.kmpwinget.domain.model.CleanupItem
 import com.velocity.kmpwinget.domain.model.CleanupMode
@@ -150,6 +151,7 @@ class MainViewModel(
                 _uiState.update {
                     it.copy(
                         packageToConfirmUninstall = intent.pkg,
+                        uninstallAssessment = null,
                         uninstallAppDataPreview = emptyList(),
                         isScanningUninstallAppData = true,
                         uninstallAppDataScanError = null
@@ -157,6 +159,14 @@ class MainViewModel(
                 }
                 uninstallDataJob = viewModelScope.launch {
                     try {
+                        val resolved = NativeUninstaller.resolve(intent.pkg)
+                        _uiState.update { state ->
+                            if (state.packageToConfirmUninstall?.id == intent.pkg.id) {
+                                state.copy(uninstallAssessment = resolved.assessment)
+                            } else {
+                                state
+                            }
+                        }
                         val items = cleanupUseCase.findPackageAppData(intent.pkg)
                         _uiState.update { state ->
                             if (state.packageToConfirmUninstall?.id == intent.pkg.id) {
@@ -189,6 +199,7 @@ class MainViewModel(
                 _uiState.update {
                     it.copy(
                         packageToConfirmUninstall = null,
+                        uninstallAssessment = null,
                         uninstallAppDataPreview = emptyList(),
                         isScanningUninstallAppData = false,
                         uninstallAppDataScanError = null
@@ -201,6 +212,7 @@ class MainViewModel(
                 _uiState.update {
                     it.copy(
                         packageToConfirmUninstall = null,
+                        uninstallAssessment = null,
                         uninstallAppDataPreview = emptyList(),
                         isScanningUninstallAppData = false,
                         uninstallAppDataScanError = null

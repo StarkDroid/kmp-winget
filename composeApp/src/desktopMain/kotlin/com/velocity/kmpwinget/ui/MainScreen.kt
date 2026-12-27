@@ -73,6 +73,7 @@ fun MainScreen(
                 pkg = uiState.packageToConfirmUninstall,
                 isBatch = false,
                 isDarkMode = isDarkMode,
+                assessment = uiState.uninstallAssessment,
                 appDataPreview = uiState.uninstallAppDataPreview,
                 isScanningAppData = uiState.isScanningUninstallAppData,
                 appDataScanError = uiState.uninstallAppDataScanError,

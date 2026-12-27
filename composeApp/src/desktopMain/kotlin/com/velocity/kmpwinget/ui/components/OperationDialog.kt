@@ -147,6 +147,23 @@ fun OperationDialog(
                     maxLines = 3
                 )
 
+                val details = when (result) {
+                    is OperationResult.Success -> result.details
+                    is OperationResult.Error -> result.details
+                    else -> null
+                }
+                if (!details.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = details,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 16.sp
+                        )
+                    )
+                }
+
                 if (result is OperationResult.Loading) {
                     Spacer(Modifier.height(18.dp))
 
