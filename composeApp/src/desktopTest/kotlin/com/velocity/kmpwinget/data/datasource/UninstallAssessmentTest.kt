@@ -14,14 +14,15 @@ class UninstallAssessmentTest {
 
     @Test
     fun `stale registration is detected when uninstaller and install folder are missing`() {
+        val missing = File(System.getProperty("java.io.tmpdir"), "kmpwinget-missing-app-${System.nanoTime()}")
         val pkg = Package(
-            id = "ARP\\Machine\\X86\\WebStorm 2024.3.5",
-            name = "WebStorm 2024.3.5",
-            version = "243.26053.12",
+            id = "ARP\\Machine\\X86\\Example App 1.0",
+            name = "Example App 1.0",
+            version = "1.0",
             source = PackageSource.LOCAL,
-            publisher = "JetBrains s.r.o.",
-            installLocation = "C:\\Program Files\\JetBrains\\WebStorm 2024.3.5",
-            uninstallString = "C:\\Program Files\\JetBrains\\WebStorm 2024.3.5\\bin\\Uninstall.exe"
+            publisher = "Example Publisher",
+            installLocation = missing.absolutePath,
+            uninstallString = File(missing, "uninstall.exe").absolutePath
         )
 
         val single = NativeUninstaller.assessSingle(pkg)
@@ -35,58 +36,86 @@ class UninstallAssessmentTest {
     }
 
     @Test
-    fun `Toolbox entries without an uninstall command recommend force remove`() {
+    fun `entry without an uninstall command or existing folder is stale`() {
+        val missing = File(System.getProperty("java.io.tmpdir"), "kmpwinget-missing-app-${System.nanoTime()}")
         val pkg = Package(
-            id = "ARP\\User\\X64\\JetBrains Toolbox (IDEA-U) 71c3e366-6d9d-4738-8488-d6629bbba6b1",
-            name = "IntelliJ IDEA",
-            version = "2026.1.4",
+            id = "ARP\\User\\X64\\Example Suite",
+            name = "Example Suite",
+            version = "2026.1",
             source = PackageSource.LOCAL,
-            publisher = "JetBrains s.r.o.",
-            installLocation = "C:\\Users\\gamer\\AppData\\Local\\Programs\\IntelliJ IDEA Ultimate"
+            publisher = "Example Publisher",
+            installLocation = missing.absolutePath
         )
 
         val assessment = NativeUninstaller.assessPackage(pkg, listOf(pkg))
-        assertEquals(UninstallSupport.TOOLBOX_MANAGED, assessment.support)
-        assertTrue(assessment.forceRemoveRecommended)
+        assertEquals(UninstallSupport.STALE_REGISTRATION, assessment.support)
+        assertFalse(assessment.forceRemoveRecommended)
         assertTrue(assessment.canForceRemove)
-        assertTrue(assessment.summary.contains("JetBrains Toolbox"))
     }
 
     @Test
-    fun `merged package with Toolbox and stale entries is Toolbox managed`() {
-        val toolbox = Package(
-            id = "ARP\\User\\JetBrains Toolbox (WebStorm) fbac2c5f-95a5-49e1-aed1-33cf0b901386",
-            name = "WebStorm",
-            version = "2026.1.4",
-            source = PackageSource.LOCAL,
-            publisher = "JetBrains s.r.o.",
-            installLocation = "C:\\Users\\gamer\\AppData\\Local\\Programs\\WebStorm"
-        )
-        val ghost = Package(
-            id = "ARP\\Machine\\X86\\WebStorm 2024.3.5",
-            name = "WebStorm 2024.3.5",
-            version = "243.26053.12",
-            source = PackageSource.LOCAL,
-            publisher = "JetBrains s.r.o.",
-            installLocation = "C:\\Program Files\\JetBrains\\WebStorm 2024.3.5",
-            uninstallString = "C:\\Program Files\\JetBrains\\WebStorm 2024.3.5\\bin\\Uninstall.exe"
-        )
-        val merged = Package(
-            id = "JetBrains.WebStorm",
-            name = "WebStorm 2024.3.5",
-            version = "243.26053.12",
-            source = PackageSource.WINGET,
-            publisher = "JetBrains s.r.o.",
-            installLocation = toolbox.installLocation,
-            uninstallString = ghost.uninstallString
-        )
+    fun `entry without an uninstall command and an existing folder recommends force remove`() {
+        val tempDir = Files.createTempDirectory("kmpwinget-uninstall-test").toFile()
+        try {
+            val pkg = Package(
+                id = "ARP\\User\\Example Suite",
+                name = "Example Suite",
+                version = "2026.1",
+                source = PackageSource.LOCAL,
+                publisher = "Example Publisher",
+                installLocation = tempDir.absolutePath
+            )
 
-        val assessment = NativeUninstaller.assessPackage(merged, listOf(toolbox, ghost))
-        assertEquals(UninstallSupport.TOOLBOX_MANAGED, assessment.support)
-        assertTrue(assessment.forceRemoveRecommended)
-        assertTrue(assessment.canForceRemove)
-        assertEquals(UninstallSupport.STALE_REGISTRATION, NativeUninstaller.assessSingle(ghost).support)
-        assertEquals(UninstallSupport.TOOLBOX_MANAGED, NativeUninstaller.assessSingle(toolbox).support)
+            val assessment = NativeUninstaller.assessPackage(pkg, listOf(pkg))
+            assertEquals(UninstallSupport.NO_UNINSTALLER, assessment.support)
+            assertTrue(assessment.forceRemoveRecommended)
+            assertTrue(assessment.canForceRemove)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `merged package with a stale entry and a live folder is a broken uninstaller`() {
+        val liveDir = Files.createTempDirectory("kmpwinget-uninstall-live").toFile()
+        val missingDir = File(System.getProperty("java.io.tmpdir"), "kmpwinget-missing-app-${System.nanoTime()}")
+        try {
+            val liveEntry = Package(
+                id = "ARP\\User\\Example Tool",
+                name = "Example Suite",
+                version = "2026.1",
+                source = PackageSource.LOCAL,
+                publisher = "Example Publisher",
+                installLocation = liveDir.absolutePath
+            )
+            val ghost = Package(
+                id = "ARP\\Machine\\X86\\Example Suite 1.0",
+                name = "Example Suite 1.0",
+                version = "1.0",
+                source = PackageSource.LOCAL,
+                publisher = "Example Publisher",
+                installLocation = missingDir.absolutePath,
+                uninstallString = File(missingDir, "uninstall.exe").absolutePath
+            )
+            val merged = Package(
+                id = "Example.Suite",
+                name = "Example Suite 1.0",
+                version = "1.0",
+                source = PackageSource.WINGET,
+                publisher = "Example Publisher",
+                installLocation = liveEntry.installLocation,
+                uninstallString = ghost.uninstallString
+            )
+
+            val assessment = NativeUninstaller.assessPackage(merged, listOf(liveEntry, ghost))
+            assertEquals(UninstallSupport.BROKEN_UNINSTALLER, assessment.support)
+            assertTrue(assessment.forceRemoveRecommended)
+            assertTrue(assessment.canForceRemove)
+            assertEquals(UninstallSupport.STALE_REGISTRATION, NativeUninstaller.assessSingle(ghost).support)
+            assertEquals(UninstallSupport.NO_UNINSTALLER, NativeUninstaller.assessSingle(liveEntry).support)
+        } finally {
+            liveDir.deleteRecursively()
+        }
     }
 
     @Test
@@ -114,23 +143,23 @@ class UninstallAssessmentTest {
     @Test
     fun `registry targets support winget user x64 and machine x86 identifiers`() {
         val userTarget = NativeUninstaller.registryTargetFor(
-            "ARP\\User\\X64\\JetBrains Toolbox (IDEA-U) 71c3e366"
+            "ARP\\User\\X64\\Example Suite 71c3e366"
         )
         assertEquals("HKCU", userTarget?.hiveArgument)
         assertEquals(
             "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
             userTarget?.basePath
         )
-        assertEquals("JetBrains Toolbox (IDEA-U) 71c3e366", userTarget?.subKey)
+        assertEquals("Example Suite 71c3e366", userTarget?.subKey)
 
         val machineTarget = NativeUninstaller.registryTargetFor(
-            "ARP\\Machine\\X86\\WebStorm 2024.3.5"
+            "ARP\\Machine\\X86\\Example Suite 1.0"
         )
         assertEquals("HKLM", machineTarget?.hiveArgument)
         assertEquals(
             "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
             machineTarget?.basePath
         )
-        assertEquals("WebStorm 2024.3.5", machineTarget?.subKey)
+        assertEquals("Example Suite 1.0", machineTarget?.subKey)
     }
 }

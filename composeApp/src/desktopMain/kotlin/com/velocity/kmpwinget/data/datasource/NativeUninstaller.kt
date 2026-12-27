@@ -56,55 +56,34 @@ object NativeUninstaller {
     }
 
     internal fun assessPackage(pkg: Package, entries: List<Package>): UninstallAssessment {
+        val allPackages = listOf(pkg) + entries
         val canForceRemove = entries.isNotEmpty() || registryTargetFor(pkg.id) != null
-        val isArpBacked = pkg.id.startsWith("ARP\\", ignoreCase = true) ||
-            !pkg.uninstallString.isNullOrBlank() ||
-            !pkg.quietUninstallString.isNullOrBlank() ||
-            !pkg.installLocation.isNullOrBlank() ||
-            entries.isNotEmpty()
+        val isArpBacked = allPackages.any { entry ->
+            entry.id.startsWith("ARP\\", ignoreCase = true) ||
+                !entry.uninstallString.isNullOrBlank() ||
+                !entry.quietUninstallString.isNullOrBlank() ||
+                !entry.installLocation.isNullOrBlank()
+        }
         if (!isArpBacked) {
             return UninstallAssessment(support = UninstallSupport.REGISTERED)
         }
 
-        if (usableUninstallerPackage(pkg, entries) != null) {
+        if (nativeTarget(pkg, entries) != null) {
             return UninstallAssessment(
                 support = UninstallSupport.REGISTERED,
                 canForceRemove = canForceRemove
             )
         }
 
-        val ownRaw = rawUninstallCommand(pkg)
-        val ownCommandMissing = ownRaw != null && isMissingExecutable(ownRaw)
-        val anyInstallDirExists = installLocationFile(pkg)?.exists() == true ||
-            entries.any { installLocationFile(it)?.exists() == true }
-        val entryAssessments = entries.map { assessSingle(it) }
-        val hasToolboxEntry = entries.any { entry ->
-            isToolboxKey(entry) && assessSingle(entry).support == UninstallSupport.TOOLBOX_MANAGED
-        }
-
-        if (ownRaw != null) {
-            if (!ownCommandMissing) {
-                return UninstallAssessment(
-                    support = UninstallSupport.REGISTERED,
-                    canForceRemove = canForceRemove
-                )
-            }
-            return when {
-                hasToolboxEntry -> toolboxAssessment(canForceRemove)
-                anyInstallDirExists -> brokenAssessment(canForceRemove)
-                else -> staleAssessment(canForceRemove)
-            }
-        }
+        val commands = allPackages.mapNotNull(::rawUninstallCommand)
+        val locations = allPackages.mapNotNull(::installLocationFile)
+        val anyInstallDirExists = locations.any { it.exists() }
 
         return when {
-            entries.any { isJetBrainsToolboxManaged(it) } || isToolboxKey(pkg) ->
-                toolboxAssessment(canForceRemove)
-            entryAssessments.isNotEmpty() && entryAssessments.all { it.support == UninstallSupport.STALE_REGISTRATION } ->
-                staleAssessment(canForceRemove)
-            isJetBrainsToolboxManaged(pkg) ->
-                toolboxAssessment(canForceRemove)
-            entryAssessments.any { it.support == UninstallSupport.BROKEN_UNINSTALLER } || anyInstallDirExists ->
-                brokenAssessment(canForceRemove)
+            commands.isNotEmpty() && anyInstallDirExists -> brokenAssessment(canForceRemove)
+            commands.isNotEmpty() -> staleAssessment(canForceRemove)
+            anyInstallDirExists -> noUninstallerAssessment(canForceRemove)
+            locations.isNotEmpty() -> staleAssessment(canForceRemove)
             else -> noUninstallerAssessment(canForceRemove)
         }
     }
@@ -112,15 +91,17 @@ object NativeUninstaller {
     internal fun assessSingle(pkg: Package): UninstallAssessment {
         val raw = rawUninstallCommand(pkg)
         val canForceRemove = registryTargetFor(pkg.id) != null
+        val location = installLocationFile(pkg)
+        val installDirExists = location?.exists() == true
         if (raw == null) {
-            return if (isJetBrainsToolboxManaged(pkg)) {
-                toolboxAssessment(canForceRemove)
-            } else {
-                noUninstallerAssessment(canForceRemove)
+            return when {
+                installDirExists -> noUninstallerAssessment(canForceRemove)
+                location != null -> staleAssessment(canForceRemove)
+                else -> noUninstallerAssessment(canForceRemove)
             }
         }
         if (isMissingExecutable(raw)) {
-            return if (installLocationFile(pkg)?.exists() == true) {
+            return if (installDirExists) {
                 brokenAssessment(canForceRemove)
             } else {
                 staleAssessment(canForceRemove)
@@ -135,19 +116,8 @@ object NativeUninstaller {
     private fun staleAssessment(canForceRemove: Boolean) = UninstallAssessment(
         support = UninstallSupport.STALE_REGISTRATION,
         headline = "Leftover uninstall entry",
-        summary = "The registered uninstaller and install folder no longer exist. Uninstall will " +
+        summary = "The app's files and uninstaller are no longer present. Uninstall will " +
             "back up and remove this stale Windows uninstall entry.",
-        canForceRemove = canForceRemove
-    )
-
-    private fun toolboxAssessment(canForceRemove: Boolean) = UninstallAssessment(
-        support = UninstallSupport.TOOLBOX_MANAGED,
-        headline = "Managed by JetBrains Toolbox",
-        summary = "JetBrains Toolbox manages this app without a Windows uninstaller. Tick " +
-            "\"Force-remove this app\" below, then confirm Uninstall to back up and remove its " +
-            "Windows uninstall entries and move the install folder to the Recycle Bin. If " +
-            "JetBrains Toolbox is installed, also remove the app there so it is not restored.",
-        forceRemoveRecommended = true,
         canForceRemove = canForceRemove
     )
 
@@ -200,16 +170,6 @@ object NativeUninstaller {
             ?.takeIf { it.isNotBlank() }
             ?: return null
         return File(WindowsRegistryCleaner.expandEnvironmentVariables(raw))
-    }
-
-    private fun isToolboxKey(pkg: Package): Boolean =
-        pkg.id.substringAfterLast('\\').contains("JetBrains Toolbox", ignoreCase = true)
-
-    private fun isJetBrainsToolboxManaged(pkg: Package): Boolean {
-        if (isToolboxKey(pkg)) return true
-        val publisher = pkg.publisher.orEmpty()
-        return publisher.contains("JetBrains", ignoreCase = true) &&
-            rawUninstallCommand(pkg) == null
     }
 
     private suspend fun resolveRegistryEntries(pkg: Package): List<Package> {

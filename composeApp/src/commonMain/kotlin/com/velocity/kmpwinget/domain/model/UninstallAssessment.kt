@@ -3,7 +3,6 @@ package com.velocity.kmpwinget.domain.model
 enum class UninstallSupport {
     REGISTERED,
     STALE_REGISTRATION,
-    TOOLBOX_MANAGED,
     NO_UNINSTALLER,
     BROKEN_UNINSTALLER
 }
