@@ -1014,7 +1014,11 @@ class PackageRepositoryImpl : IPackageRepository {
                         "uninstall dialog and confirm again to remove its uninstall entries and " +
                         "move the install folder to the Recycle Bin."
                 )
-                return UninstallOutcome(false, "${pkg.name} has no working uninstaller")
+                return UninstallOutcome(
+                    false,
+                    "${pkg.name} has no working uninstaller. Enable \"Force-remove this app\" " +
+                        "and confirm again."
+                )
             }
             if (assessment.forceRemoveRecommended && options.forceRemoveOnFailure) {
                 return UninstallOutcome(false, "Could not force-remove ${pkg.name}")
