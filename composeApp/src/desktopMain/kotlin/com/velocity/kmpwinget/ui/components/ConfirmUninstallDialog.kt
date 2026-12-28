@@ -26,7 +26,9 @@ import androidx.compose.ui.window.Dialog
 import com.velocity.kmpwinget.core.Formatting
 import com.velocity.kmpwinget.domain.model.CleanupItem
 import com.velocity.kmpwinget.domain.model.Package
+import com.velocity.kmpwinget.domain.model.UninstallAssessment
 import com.velocity.kmpwinget.domain.model.UninstallOptions
+import com.velocity.kmpwinget.domain.model.UninstallSupport
 import com.velocity.kmpwinget.theme.AppColors
 import com.velocity.kmpwinget.theme.IslandRoundedCheckbox
 import com.velocity.kmpwinget.theme.subtleIslandControl
@@ -37,6 +39,7 @@ fun ConfirmUninstallDialog(
     isBatch: Boolean,
     batchCount: Int = 0,
     isDarkMode: Boolean,
+    assessment: UninstallAssessment? = null,
     appDataPreview: List<CleanupItem> = emptyList(),
     isScanningAppData: Boolean = false,
     appDataScanError: String? = null,
@@ -54,10 +57,31 @@ fun ConfirmUninstallDialog(
         ?.takeIf { it.isNotBlank() && it != "?" }
         ?.let { " (v$it)" }
         ?: ""
+    val specialAssessment = assessment
+        ?.takeIf { it.support != UninstallSupport.REGISTERED && it.summary.isNotBlank() }
     val message = if (isBatch) {
         "This will uninstall the $batchCount selected applications and their components from your Windows system."
+    } else if (specialAssessment != null) {
+        specialAssessment.summary
     } else {
         "Are you sure you want to uninstall '${pkg?.name}'$versionSuffix? This will run the Windows Package uninstaller in silent mode."
+    }
+
+    val forceRemoveEnabled = isBatch || (assessment?.canForceRemove ?: true)
+    val forceRemoveRecommended = !isBatch && assessment?.forceRemoveRecommended == true
+    val forceRemoveTitle = when {
+        isBatch -> "Force-remove packages that fail"
+        forceRemoveRecommended -> "Force-remove this app"
+        else -> "Force-remove if the uninstaller fails"
+    }
+    val forceRemoveSubtitle = when {
+        !forceRemoveEnabled -> "Force-remove is only available for apps with a Windows uninstall entry."
+        forceRemoveRecommended ->
+            "Required to remove this app's uninstall entries and move its install folder to the Recycle Bin. " +
+                "Supports .reg backups; machine-wide entries need administrator approval."
+        else ->
+            "Backs up and deletes the uninstall entry and moves the install folder to the Recycle Bin. " +
+                "Requires administrator rights for machine-wide entries; use only for packages that refuse to uninstall."
     }
 
     val canRemoveAppData = !isBatch && !isScanningAppData && appDataScanError == null && appDataPreview.isNotEmpty()
@@ -126,6 +150,18 @@ fun ConfirmUninstallDialog(
 
                 Spacer(Modifier.height(8.dp))
 
+                if (!isBatch && specialAssessment != null && specialAssessment.headline.isNotBlank()) {
+                    Text(
+                        text = specialAssessment.headline,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium.copy(
@@ -153,9 +189,9 @@ fun ConfirmUninstallDialog(
                 UninstallOptionRow(
                     checked = forceRemove,
                     onCheckedChange = { forceRemove = it },
-                    title = if (isBatch) "Force-remove packages that fail" else "Force-remove if the uninstaller fails",
-                    subtitle = "Deletes the uninstall entry and moves the install folder to the Recycle Bin. Requires administrator rights for machine-wide entries; use only for packages that refuse to uninstall.",
-                    enabled = true,
+                    title = forceRemoveTitle,
+                    subtitle = forceRemoveSubtitle,
+                    enabled = forceRemoveEnabled,
                     isDarkMode = isDarkMode,
                     showProgress = false
                 )
@@ -192,7 +228,7 @@ fun ConfirmUninstallDialog(
                                 onConfirm(
                                     UninstallOptions(
                                         removeAppData = removeAppData && canRemoveAppData,
-                                        forceRemoveOnFailure = forceRemove
+                                        forceRemoveOnFailure = forceRemove && forceRemoveEnabled
                                     )
                                 )
                             }

@@ -20,7 +20,9 @@ object PackageUpdatePlanner {
         catalogName: String? = null,
         vendorExecutable: String? = null,
         scoopAppName: String? = null,
-        scoopScript: String? = null
+        scoopScript: String? = null,
+        installedAsMsix: Boolean = false,
+        catalogInstallerType: String? = null
     ): PackageUpdatePlan {
         if (isScoopManaged(pkg)) {
             return PackageUpdatePlan(
@@ -31,15 +33,37 @@ object PackageUpdatePlanner {
             )
         }
 
-        val hasWingetIdentity = !pkg.isLocal && !pkg.id.startsWith("ARP\\", ignoreCase = true)
-        if (hasWingetIdentity || pkg.source == PackageSource.MSSTORE) {
-            val identityMismatch = !catalogName.isNullOrBlank() &&
-                !isConfidentNameMatch(pkg.name, catalogName)
-            if (identityMismatch) {
+        val identityMismatch = !catalogName.isNullOrBlank() &&
+            !isConfidentNameMatch(pkg.name, catalogName)
+        if (identityMismatch) {
+            if (!vendorExecutable.isNullOrBlank()) {
                 return PackageUpdatePlan(
                     source = PackageUpdateSource.VENDOR_INTERACTIVE,
                     executablePath = vendorExecutable,
                     reason = "WinGet identity ${pkg.id} resolves to a different product ($catalogName)"
+                )
+            }
+            return PackageUpdatePlan(
+                source = PackageUpdateSource.WINGET_INTERACTIVE,
+                targetId = null,
+                wingetVerb = "install",
+                reason = "WinGet identity ${pkg.id} resolves to a different product ($catalogName); no vendor updater is available"
+            )
+        }
+
+        val hasWingetIdentity = !pkg.isLocal && !pkg.id.startsWith("ARP\\", ignoreCase = true)
+        if (hasWingetIdentity || pkg.source == PackageSource.MSSTORE) {
+            if (pkg.source != PackageSource.MSSTORE &&
+                installedAsMsix &&
+                !catalogInstallerType.isNullOrBlank() &&
+                !isMsixInstallerType(catalogInstallerType)
+            ) {
+                return PackageUpdatePlan(
+                    source = PackageUpdateSource.WINGET_REPLACE,
+                    targetId = pkg.id,
+                    wingetVerb = "install",
+                    reason = "Installed copy is MSIX/AppX while the WinGet catalog uses a " +
+                        "${catalogInstallerType.trim()} installer"
                 )
             }
             return PackageUpdatePlan(
@@ -80,6 +104,12 @@ object PackageUpdatePlanner {
         if (pkg.id.startsWith("scoop\\", ignoreCase = true)) return true
         val location = pkg.installLocation?.lowercase().orEmpty()
         return location.contains("\\scoop\\apps\\") || location.contains("/scoop/apps/")
+    }
+
+    fun isMsixInstallerType(installerType: String?): Boolean {
+        val normalized = installerType?.trim()?.lowercase().orEmpty()
+        if (normalized.isEmpty()) return false
+        return normalized.startsWith("msix") || normalized.startsWith("appx")
     }
 
     fun isConfidentNameMatch(localName: String, candidateName: String): Boolean {

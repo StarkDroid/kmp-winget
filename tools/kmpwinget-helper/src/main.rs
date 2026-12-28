@@ -1,5 +1,6 @@
 mod cleanup;
 mod elevation;
+mod registry;
 mod wua;
 
 use serde::Serialize;
@@ -19,9 +20,10 @@ fn main() {
         "wua-search" => run_wua_search(),
         "wua-install" => run_wua_install(&arguments[1..]),
         "cleanup-scan" => cleanup::run(&arguments[1..]),
+        "registry-delete" => registry::run(&arguments[1..]),
         _ => {
             eprintln!(
-                "Usage: kmpwinget-helper <wua-search|wua-install|cleanup-scan> [options]"
+                "Usage: kmpwinget-helper <wua-search|wua-install|cleanup-scan|registry-delete> [options]"
             );
             2
         }

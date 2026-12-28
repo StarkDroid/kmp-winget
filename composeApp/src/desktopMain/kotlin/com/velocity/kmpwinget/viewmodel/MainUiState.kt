@@ -12,6 +12,7 @@ import com.velocity.kmpwinget.domain.model.PackageDetails
 import com.velocity.kmpwinget.domain.model.PackageSortOption
 import com.velocity.kmpwinget.domain.model.SourceFilterOption
 import com.velocity.kmpwinget.domain.model.SystemStats
+import com.velocity.kmpwinget.domain.model.UninstallAssessment
 
 data class MainUiState(
     val allPackages: List<Package> = emptyList(),
@@ -35,6 +36,7 @@ data class MainUiState(
     val backgroundQueue: BackgroundQueueState = BackgroundQueueState(),
     val systemStats: SystemStats = SystemStats(),
     val packageToConfirmUninstall: Package? = null,
+    val uninstallAssessment: UninstallAssessment? = null,
     val uninstallAppDataPreview: List<CleanupItem> = emptyList(),
     val isScanningUninstallAppData: Boolean = false,
     val uninstallAppDataScanError: String? = null,

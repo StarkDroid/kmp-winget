@@ -339,6 +339,28 @@ object WindowsRegistryCleaner {
         val backupDir: File?
     )
 
+    suspend fun backupRegistryKey(hive: String, keyPath: String): File? = withContext(Dispatchers.IO) {
+        try {
+            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
+            val backupDir = File(appDataRoot(), "KMPWinGet/registry-backups/$stamp")
+            backupDir.mkdirs()
+            val base = keyPath.substringAfterLast('\\')
+                .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                .ifBlank { "uninstall-entry" }
+            var backupFile = File(backupDir, "$base.reg")
+            var suffix = 2
+            while (backupFile.exists()) {
+                backupFile = File(backupDir, "$base-$suffix.reg")
+                suffix++
+            }
+            if (exportKey(RegistryCleanupTarget(hive, keyPath), backupFile)) backupFile else null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     suspend fun backupAndDelete(
         items: List<CleanupItem>,
         onProgress: (String) -> Unit

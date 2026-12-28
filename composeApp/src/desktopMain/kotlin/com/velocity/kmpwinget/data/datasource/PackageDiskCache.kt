@@ -22,7 +22,7 @@ import java.io.File
 
 object PackageDiskCache {
 
-    private const val SCHEMA_VERSION = 1
+    private const val SCHEMA_VERSION = 2
     private const val MAX_AGE_MS = 24L * 60 * 60 * 1000
     private const val FILE_NAME = "installed-packages.json"
 
