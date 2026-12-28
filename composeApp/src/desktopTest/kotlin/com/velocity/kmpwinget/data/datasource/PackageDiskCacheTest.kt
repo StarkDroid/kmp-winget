@@ -54,7 +54,7 @@ class PackageDiskCacheTest {
         assertTrue(PackageDiskCache.decodePayload("not json").isEmpty())
         assertTrue(
             PackageDiskCache.decodePayload(
-                text.replace("\"schema\":1", "\"schema\":2"),
+                text.replace("\"schema\":2", "\"schema\":1"),
                 now = now
             ).isEmpty()
         )

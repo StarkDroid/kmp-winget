@@ -22,6 +22,7 @@ import com.velocity.kmpwinget.domain.model.UninstallOptions
 import com.velocity.kmpwinget.domain.model.UninstallSupport
 import com.velocity.kmpwinget.domain.service.PackageDeduplicator
 import com.velocity.kmpwinget.domain.service.PackageUpdatePlanner
+import com.velocity.kmpwinget.domain.service.PackageUpdateValidator
 import com.velocity.kmpwinget.domain.service.VersionComparator
 import com.velocity.kmpwinget.domain.model.PackageDetails
 import com.velocity.kmpwinget.domain.repository.IPackageRepository
@@ -87,7 +88,9 @@ class PackageRepositoryImpl : IPackageRepository {
 
     private data class CatalogInfo(
         val title: String,
-        val installerType: String?
+        val version: String?,
+        val installerType: String?,
+        val description: String?
     )
 
     private data class UninstallOutcome(
@@ -272,7 +275,7 @@ class PackageRepositoryImpl : IPackageRepository {
         val result = WinGetExecutor.execute("list", "--upgrade-available", "--accept-source-agreements", "--disable-interactivity")
         val upgrades = WinGetParser.parseListOutput(result.stdout).filter { it.hasUpdate }
         val deduplicated = PackageDeduplicator.deduplicate(upgrades)
-        val prepared = prepareUpdatePlans(deduplicated)
+        val prepared = prepareUpdatePlans(deduplicated).filter { it.hasUpdate }
 
         cachedUpgrades = prepared
         emit(prepared)
@@ -361,10 +364,22 @@ class PackageRepositoryImpl : IPackageRepository {
                                     matched.id
                                 }
 
-                                pkg.copy(
-                                    availableVersion = matched.version,
+                                val catalogInfo = catalogInfoFor(fullId, PackageSource.WINGET, pkg)
+                                val availableVersion = catalogInfo?.version
+                                    ?.takeIf { VersionComparator.isNewer(pkg.version, it) }
+                                    ?: matched.version
+                                val candidate = pkg.copy(
+                                    availableVersion = availableVersion,
                                     matchedWingetId = fullId
                                 )
+                                val validation = PackageUpdateValidator.validate(
+                                    pkg = candidate,
+                                    catalogName = catalogInfo?.title,
+                                    catalogVersion = catalogInfo?.version,
+                                    catalogDescription = catalogInfo?.description,
+                                    vendorExecutable = vendorExecutableFor(candidate)
+                                )
+                                if (validation.accepted) candidate else pkg
                             } else {
                                 pkg
                             }
@@ -415,7 +430,7 @@ class PackageRepositoryImpl : IPackageRepository {
     private suspend fun prepareUpdatePlan(pkg: Package, installedMsixNames: Set<String>): Package {
         return try {
             val hasWingetIdentity = !pkg.isLocal && !pkg.id.startsWith("ARP\\", ignoreCase = true)
-            val catalogInfo = if (pkg.hasUpdate && (hasWingetIdentity || pkg.source == PackageSource.MSSTORE)) {
+            val catalogInfo = if (pkg.hasUpdate && catalogTargetId(pkg) != null) {
                 catalogInfoFor(pkg)
             } else {
                 null
@@ -427,6 +442,25 @@ class PackageRepositoryImpl : IPackageRepository {
                 pkg.id.startsWith("ARP\\", ignoreCase = true) ||
                 mismatched
             val vendorExecutable = if (needsVendor) vendorExecutableFor(pkg) else null
+
+            if (pkg.hasUpdate) {
+                val validation = PackageUpdateValidator.validate(
+                    pkg = pkg,
+                    catalogName = catalogName,
+                    catalogVersion = catalogInfo?.version,
+                    catalogDescription = catalogInfo?.description,
+                    vendorExecutable = vendorExecutable
+                )
+                if (!validation.accepted) {
+                    val localRecord = pkg.isLocal || pkg.id.startsWith("ARP\\", ignoreCase = true)
+                    return pkg.copy(
+                        availableVersion = null,
+                        matchedWingetId = if (localRecord) null else pkg.matchedWingetId,
+                        updatePlan = null
+                    )
+                }
+            }
+
             val scoopManaged = PackageUpdatePlanner.isScoopManaged(pkg)
             val scoopAppName = if (scoopManaged) scoopAppDirFor(pkg)?.name else null
             val scoopScript = if (scoopManaged) scoopScriptPath() else null
@@ -450,19 +484,34 @@ class PackageRepositoryImpl : IPackageRepository {
         }
     }
 
+    private fun catalogTargetId(pkg: Package): String? {
+        pkg.matchedWingetId?.takeIf { it.isNotBlank() }?.let { return it }
+        val id = pkg.id
+        if (id.isBlank() || id.startsWith("ARP\\", ignoreCase = true) || id.startsWith("MSIX\\", ignoreCase = true)) {
+            return null
+        }
+        return id
+    }
+
     private suspend fun catalogInfoFor(pkg: Package): CatalogInfo? {
-        catalogInfoCache[pkg.id]?.let { return it }
-        if (catalogInfoFailures.contains(pkg.id)) return null
+        val targetId = catalogTargetId(pkg) ?: return null
+        return catalogInfoFor(targetId, pkg.source, pkg)
+    }
+
+    private suspend fun catalogInfoFor(
+        targetId: String,
+        source: PackageSource,
+        contextPkg: Package
+    ): CatalogInfo? {
+        val lookupSource = if (source == PackageSource.MSSTORE) PackageSource.MSSTORE else PackageSource.WINGET
+        val cacheKey = "${lookupSource.name}:${targetId.lowercase()}"
+        catalogInfoCache[cacheKey]?.let { return it }
+        if (catalogInfoFailures.contains(cacheKey)) return null
         return catalogLookupMutex.withLock {
-            catalogInfoCache[pkg.id]?.let { return@withLock it }
-            if (catalogInfoFailures.contains(pkg.id)) return@withLock null
-            val sourceArgs = if (pkg.source == PackageSource.MSSTORE) {
-                listOf("--source", "msstore")
-            } else {
-                listOf("--source", "winget")
-            }
-            val args = listOf("show", "--id", pkg.id, "--exact") +
-                sourceArgs +
+            catalogInfoCache[cacheKey]?.let { return@withLock it }
+            if (catalogInfoFailures.contains(cacheKey)) return@withLock null
+            val sourceArg = if (lookupSource == PackageSource.MSSTORE) "msstore" else "winget"
+            val args = listOf("show", "--id", targetId, "--exact", "--source", sourceArg) +
                 listOf("--accept-source-agreements", "--disable-interactivity")
             var info: CatalogInfo? = null
             for (attempt in 0 until 2) {
@@ -474,21 +523,26 @@ class PackageRepositoryImpl : IPackageRepository {
                     null
                 }
                 if (result != null && result.isSuccess && result.stdout.isNotBlank()) {
-                    val details = WinGetParser.parseFullPackageDetails(result.stdout, pkg)
+                    val details = WinGetParser.parseFullPackageDetails(result.stdout, contextPkg)
                     val title = details.name.takeIf { it.isNotBlank() }
                     if (title != null) {
+                        val showDetails = WinGetParser.parseShowOutput(result.stdout)
                         info = CatalogInfo(
                             title = title,
-                            installerType = details.installerType?.trim()?.takeIf { it.isNotBlank() }
+                            version = showDetails?.version
+                                ?.trim()
+                                ?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) },
+                            installerType = details.installerType?.trim()?.takeIf { it.isNotBlank() },
+                            description = details.description?.trim()?.takeIf { it.isNotBlank() }
                         )
                         break
                     }
                 }
             }
             if (info == null) {
-                catalogInfoFailures += pkg.id
+                catalogInfoFailures += cacheKey
             } else {
-                catalogInfoCache[pkg.id] = info
+                catalogInfoCache[cacheKey] = info
             }
             info
         }
@@ -508,6 +562,16 @@ class PackageRepositoryImpl : IPackageRepository {
 
     override fun upgradePackage(pkg: Package): Flow<OperationResult> = channelFlow {
         operationMutex.withLock {
+            if (!pkg.hasUpdate) {
+                send(
+                    OperationResult.Error(
+                        message = "No verified update is available for ${pkg.name}",
+                        details = "The available version is not newer than the installed version."
+                    )
+                )
+                return@withLock
+            }
+
             send(
                 OperationResult.Loading(
                     title = "Updating ${pkg.name}",
@@ -1231,11 +1295,33 @@ class PackageRepositoryImpl : IPackageRepository {
                 result = WinGetExecutor.execute("show", "-q", cleanName, "--accept-source-agreements", "--disable-interactivity")
             }
 
-            WinGetParser.parseFullPackageDetails(result.stdout, pkg)
+            val parsed = WinGetParser.parseFullPackageDetails(result.stdout, pkg)
+            validatePackageDetails(pkg, parsed)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {
-            WinGetParser.parseFullPackageDetails("", pkg)
+            validatePackageDetails(pkg, WinGetParser.parseFullPackageDetails("", pkg))
+        }
+    }
+
+    private fun validatePackageDetails(pkg: Package, details: PackageDetails): PackageDetails {
+        if (!pkg.hasUpdate) {
+            return details.copy(availableVersion = null, hasUpdate = false)
+        }
+        val validation = PackageUpdateValidator.validate(
+            pkg = pkg,
+            catalogName = details.name,
+            catalogVersion = details.version,
+            catalogDescription = details.description,
+            vendorExecutable = vendorExecutableFor(pkg)
+        )
+        return if (validation.accepted) {
+            details.copy(
+                availableVersion = pkg.availableVersion ?: details.availableVersion,
+                hasUpdate = true
+            )
+        } else {
+            details.copy(availableVersion = null, hasUpdate = false)
         }
     }
 
