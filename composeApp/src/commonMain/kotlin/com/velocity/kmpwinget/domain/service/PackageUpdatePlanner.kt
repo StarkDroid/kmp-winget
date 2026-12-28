@@ -33,17 +33,26 @@ object PackageUpdatePlanner {
             )
         }
 
-        val hasWingetIdentity = !pkg.isLocal && !pkg.id.startsWith("ARP\\", ignoreCase = true)
-        if (hasWingetIdentity || pkg.source == PackageSource.MSSTORE) {
-            val identityMismatch = !catalogName.isNullOrBlank() &&
-                !isConfidentNameMatch(pkg.name, catalogName)
-            if (identityMismatch) {
+        val identityMismatch = !catalogName.isNullOrBlank() &&
+            !isConfidentNameMatch(pkg.name, catalogName)
+        if (identityMismatch) {
+            if (!vendorExecutable.isNullOrBlank()) {
                 return PackageUpdatePlan(
                     source = PackageUpdateSource.VENDOR_INTERACTIVE,
                     executablePath = vendorExecutable,
                     reason = "WinGet identity ${pkg.id} resolves to a different product ($catalogName)"
                 )
             }
+            return PackageUpdatePlan(
+                source = PackageUpdateSource.WINGET_INTERACTIVE,
+                targetId = null,
+                wingetVerb = "install",
+                reason = "WinGet identity ${pkg.id} resolves to a different product ($catalogName); no vendor updater is available"
+            )
+        }
+
+        val hasWingetIdentity = !pkg.isLocal && !pkg.id.startsWith("ARP\\", ignoreCase = true)
+        if (hasWingetIdentity || pkg.source == PackageSource.MSSTORE) {
             if (pkg.source != PackageSource.MSSTORE &&
                 installedAsMsix &&
                 !catalogInstallerType.isNullOrBlank() &&
